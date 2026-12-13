@@ -8,7 +8,8 @@ export interface EstadisticasAdmin {
     sociedades: number;
     personas: number;
     relaciones: number;
-    dadosDeBaja: number;
+    sociedadesOcultas: number;
+    personasOcultas: number;
     boletinesExtraidos: number;
     emailsEnBase: number;
   };

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { trackEvent } from "../lib/analytics";
 import { GRAFO_PERSONA, type DataGrafoPersona, type Id } from "../lib/queries";
+import { ajustarSiGrafoChico } from "./grafoVista";
 
 const COLORES: Record<string, string> = {
   sociedad: "#691824",
@@ -131,6 +132,9 @@ export function GrafoPersona({ personaId, nombre }: { personaId: Id; nombre: str
     cyRef.current = cy;
     const contenedorEl = contenedor.current;
 
+    // Si el grafo es chico (<= 5 nodos) se muestra completo y centrado.
+    ajustarSiGrafoChico(cy);
+
     cy.on("tap", "node", (evento) => {
       const nodo = evento.target;
       if (nodo.data("tipo") === "sociedad" && !nodo.data("central")) {
@@ -218,7 +222,8 @@ export function GrafoPersona({ personaId, nombre }: { personaId: Id; nombre: str
   }
 
   function ajustarVista() {
-    cyRef.current?.fit(undefined, 40);
+    const cy = cyRef.current;
+    if (cy && !ajustarSiGrafoChico(cy)) cy.fit(undefined, 40);
     trackEvent("grafo_interaccion", { accion: "ajustar_vista", origen: "persona" });
   }
 

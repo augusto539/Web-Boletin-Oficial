@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { trackEvent } from "../lib/analytics";
 import { GRAFO, type DataGrafo, type Id } from "../lib/queries";
+import { ajustarSiGrafoChico } from "./grafoVista";
 
 const COLORES: Record<string, string> = {
   sociedad: "#691824",
@@ -205,10 +206,13 @@ export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: 
     // Arranca more zoomeado que el "ajustar vista" inicial del layout: mismo
     // factor que aplica cada click del botón "+" (ver zoom() más abajo),
     // elevado a la 6ta, centrado en el medio del canvas.
-    cy.zoom({
-      level: cy.zoom() * FACTOR_ZOOM ** 6,
-      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
-    });
+    // Si el grafo es chico (<= 5 nodos) no se acerca: se muestra completo.
+    if (!ajustarSiGrafoChico(cy)) {
+      cy.zoom({
+        level: cy.zoom() * FACTOR_ZOOM ** 6,
+        renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      });
+    }
 
     // Click en otro nodo del grafo → navegar a su ficha (sociedad o persona).
     cy.on("tap", "node", (evento) => {
@@ -312,7 +316,8 @@ export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: 
   }
 
   function ajustarVista() {
-    cyRef.current?.fit(undefined, 40);
+    const cy = cyRef.current;
+    if (cy && !ajustarSiGrafoChico(cy)) cy.fit(undefined, 40);
     trackEvent("grafo_interaccion", { accion: "ajustar_vista", origen: "sociedad" });
   }
 

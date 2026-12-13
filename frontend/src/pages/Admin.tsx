@@ -179,8 +179,12 @@ function TabEstadisticas() {
           valor={fmt(est?.baseDeDatos.relaciones)}
         />
         <TarjetaEstadistica
-          etiqueta="Dados de baja"
-          valor={fmt(est?.baseDeDatos.dadosDeBaja)}
+          etiqueta="Personas físicas ocultas"
+          valor={fmt(est?.baseDeDatos.personasOcultas)}
+        />
+        <TarjetaEstadistica
+          etiqueta="Sociedades ocultas"
+          valor={fmt(est?.baseDeDatos.sociedadesOcultas)}
         />
         <TarjetaEstadistica
           etiqueta="Boletines extraídos"
