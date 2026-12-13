@@ -12,6 +12,7 @@ import {
   recalcularMetricasRedEnSegundoPlano,
 } from "./redMetricasDb.js";
 import { procesarNotificaciones } from "./notificaciones.js";
+import { esGranularidad, obtenerEvolucion } from "./evolucion.js";
 
 // Todas las rutas de acá abajo ya pasaron por requireAdmin() (ver server.ts),
 // así que req.usuario existe y es admin=true.
@@ -25,6 +26,20 @@ adminRouter.post(
   asyncHandler(async (_req: Request, res: Response) => {
     const resultado = await recalcularInformes();
     return res.json(resultado);
+  }),
+);
+
+// Series temporales de Estadísticas (ver evolucion.ts). Sin desde/hasta:
+// últimos 3 años hasta hoy.
+adminRouter.get(
+  "/evolucion",
+  asyncHandler(async (req: Request, res: Response) => {
+    const g = req.query.granularidad ?? "mes";
+    if (!esGranularidad(g)) {
+      return res.status(400).json({ error: "Granularidad inválida." });
+    }
+    const leer = (v: unknown) => (typeof v === "string" ? v : undefined);
+    return res.json(await obtenerEvolucion(leer(req.query.desde), leer(req.query.hasta), g));
   }),
 );
 
@@ -563,6 +578,32 @@ adminRouter.get(
   }),
 );
 
+// Oculta o desoculta y, si el valor cambió de verdad, lo anota en
+// registro_ocultamientos (migración 052) en la misma sentencia: no puede
+// quedar un cambio sin registrar ni un registro sin cambio.
+async function cambiarOculta(
+  tipo: "persona" | "sociedad",
+  id: string | undefined,
+  oculta: boolean,
+  usuarioId: string | number | null,
+): Promise<{ id: string; oculta: boolean }[]> {
+  const tabla = tipo === "persona" ? "personas_fisicas" : "sociedades";
+  const { rows } = await pool().query<{ id: string; oculta: boolean }>(
+    `WITH antes AS (SELECT id, oculta FROM ${tabla} WHERE id = $2),
+     cambio AS (
+       UPDATE ${tabla} t SET oculta = $1 FROM antes WHERE t.id = antes.id
+       RETURNING t.id, t.oculta, antes.oculta AS oculta_antes
+     ),
+     registro AS (
+       INSERT INTO registro_ocultamientos (tipo, entidad_id, oculta, usuario_id)
+       SELECT $3, id, oculta, $4 FROM cambio WHERE oculta IS DISTINCT FROM oculta_antes
+     )
+     SELECT id, oculta FROM cambio`,
+    [oculta, id, tipo, usuarioId],
+  );
+  return rows;
+}
+
 adminRouter.patch(
   "/sociedades/:id/oculta",
   asyncHandler(async (req: Request, res: Response) => {
@@ -570,10 +611,7 @@ adminRouter.patch(
     if (typeof oculta !== "boolean") {
       return res.status(400).json({ error: "Falta el campo oculta (boolean)." });
     }
-    const { rows } = await pool().query<{ id: string; oculta: boolean }>(
-      "UPDATE sociedades SET oculta = $1 WHERE id = $2 RETURNING id, oculta",
-      [oculta, req.params.id],
-    );
+    const rows = await cambiarOculta("sociedad", req.params.id, oculta, req.usuario?.id ?? null);
     if (!rows[0]) return res.status(404).json({ error: "Sociedad no encontrada." });
     // Ocultar/desocultar cambia la red: las métricas de los vecinos y los
     // percentiles de todos (ver redMetricasDb.ts).
@@ -645,10 +683,7 @@ adminRouter.patch(
     if (typeof oculta !== "boolean") {
       return res.status(400).json({ error: "Falta el campo oculta (boolean)." });
     }
-    const { rows } = await pool().query<{ id: string; oculta: boolean }>(
-      "UPDATE personas_fisicas SET oculta = $1 WHERE id = $2 RETURNING id, oculta",
-      [oculta, req.params.id],
-    );
+    const rows = await cambiarOculta("persona", req.params.id, oculta, req.usuario?.id ?? null);
     if (!rows[0]) return res.status(404).json({ error: "Persona no encontrada." });
     // Ocultar/desocultar cambia la red: las métricas de los vecinos y los
     // percentiles de todos (ver redMetricasDb.ts).

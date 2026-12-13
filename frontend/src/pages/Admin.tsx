@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FlechaIcon } from "../components/FlechaIcon";
+import { SeccionEvolucion } from "../components/SeccionEvolucion";
 import {
   actualizarModoSoloAdmin,
   alternarAdminUsuario,
@@ -406,18 +407,6 @@ function TabEstadisticas() {
     <div className="mt-6 space-y-10">
       <CategoriaEstadisticas titulo="Base de datos">
         <TarjetaEstadistica
-          etiqueta="Sociedades"
-          valor={fmt(est?.baseDeDatos.sociedades)}
-        />
-        <TarjetaEstadistica
-          etiqueta="Personas físicas"
-          valor={fmt(est?.baseDeDatos.personas)}
-        />
-        <TarjetaEstadistica
-          etiqueta="Relaciones"
-          valor={fmt(est?.baseDeDatos.relaciones)}
-        />
-        <TarjetaEstadistica
           etiqueta="Personas físicas ocultas"
           valor={fmt(est?.baseDeDatos.personasOcultas)}
         />
@@ -434,8 +423,6 @@ function TabEstadisticas() {
           valor={fmt(est?.baseDeDatos.emailsEnBase)}
         />
       </CategoriaEstadisticas>
-
-      <SeccionRed />
 
       <CategoriaEstadisticas titulo="Últimos datos cargados">
         <TarjetaEstadistica
@@ -479,6 +466,8 @@ function TabEstadisticas() {
         />
       </CategoriaEstadisticas>
 
+      <SeccionRed />
+
       <CategoriaEstadisticas titulo="Usuarios">
         <TarjetaEstadistica
           etiqueta="Usuarios registrados"
@@ -498,6 +487,8 @@ function TabEstadisticas() {
           valor={fmt(est?.usuarios.notificacionesActivas)}
         />
       </CategoriaEstadisticas>
+
+      <SeccionEvolucion />
     </div>
   );
 }

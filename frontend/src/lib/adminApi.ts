@@ -392,3 +392,67 @@ export function obtenerMetricasRedAdmin(): Promise<MetricasRedAdmin> {
 export function recalcularMetricasRedAdmin(): Promise<unknown> {
   return post("/api/admin/red/recalcular");
 }
+
+// Series temporales de Estadísticas (backend/src/evolucion.ts).
+export type GranularidadEvolucion = "semana" | "mes" | "trimestre" | "anio";
+
+export interface PuntoEvolucion {
+  periodo: string;
+  boletines: number;
+  constituciones: number;
+  otrosActos: number;
+  ocultadasPersonas: number;
+  ocultadasSociedades: number;
+  personasDebutantes: number;
+  personasRepetidoras: number;
+  miembrosPorConstitucion: number | null;
+  distribucion: Record<"1" | "2" | "3-5" | "6+", number>;
+}
+
+export interface EvolucionAdmin {
+  desde: string;
+  hasta: string;
+  granularidad: GranularidadEvolucion;
+  primerBoletin: string | null;
+  puntos: PuntoEvolucion[];
+  ocultasSinFecha: { personas: number; sociedades: number };
+  islas: IslasEvolucion | null;
+}
+
+export interface ValoresIsla {
+  /** Nodos de la isla de hoy que ya existían. */
+  nodos: number;
+  fragmentos: number;
+  /** La isla tal como era: su pedazo mayor. */
+  mayor: number;
+  /** Acumulados: crecimiento de `mayor` por acreción y por fusión. */
+  acrecion: number;
+  fusion: number;
+}
+
+export interface IslasEvolucion {
+  calculadoEl: string;
+  /** Uno por punto, alineado con `puntos`. */
+  red: { nodos: number; islas: number; islaMayor: number; islas10: number }[];
+  seguidas: {
+    rango: number;
+    nodos: number;
+    sociedadId: string;
+    nombre: string;
+    primerMes: string;
+    /** Foto justo antes del rango: base para "creció en el rango". */
+    alInicio: ValoresIsla;
+    serie: ValoresIsla[];
+  }[];
+}
+
+export function obtenerEvolucionAdmin(
+  granularidad: GranularidadEvolucion,
+  desde?: string,
+  hasta?: string,
+): Promise<EvolucionAdmin> {
+  const q = new URLSearchParams({ granularidad });
+  if (desde) q.set("desde", desde);
+  if (hasta) q.set("hasta", hasta);
+  return get(`/api/admin/evolucion?${q}`);
+}

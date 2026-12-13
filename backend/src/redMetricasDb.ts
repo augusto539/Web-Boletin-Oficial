@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { pool } from "./auth.js";
 import type { MetricasGlobales } from "./redMetricas.js";
-import type { ResultadoHilo } from "./redMetricasWorker.js";
+import type { DatosHilo, ResultadoHilo } from "./redMetricasWorker.js";
 
 // Carga de la red desde la base, cálculo de métricas y guardado. El cálculo
 // en sí está en redMetricas.ts y corre en un hilo aparte (calcularEnHilo).
@@ -12,16 +12,24 @@ import type { ResultadoHilo } from "./redMetricasWorker.js";
 // Una arista por par (persona, sociedad) o (sociedad socia, sociedad), sin
 // escribanos ni socios jurídicos sin resolver, y solo entre entidades visibles.
 // Ver el comentario de redMetricas.ts sobre qué es la red y por qué.
+// `f` es la fecha del primer boletín que publicó el vínculo: la usa la
+// evolución de las islas (redEvolucion.ts), no las métricas.
 const SQL_ARISTAS = `
-  SELECT DISTINCT 'p' || v.persona_id AS a, 's' || v.sociedad_id AS b
+  SELECT 'p' || v.persona_id AS a, 's' || v.sociedad_id AS b, min(bo.fecha)::text AS f
     FROM vinculos v
     JOIN sociedades s ON s.id = v.sociedad_id AND NOT s.oculta
     JOIN personas_fisicas p ON p.id = v.persona_id AND NOT p.oculta
-  UNION
-  SELECT DISTINCT 's' || v.sociedad_miembro_id, 's' || v.sociedad_id
+    LEFT JOIN actos ac ON ac.id = v.acto_alta_id
+    LEFT JOIN boletines bo ON bo.id = ac.boletin_id
+   GROUP BY 1, 2
+  UNION ALL
+  SELECT 's' || v.sociedad_miembro_id, 's' || v.sociedad_id, min(bo.fecha)::text
     FROM vinculos v
     JOIN sociedades s ON s.id = v.sociedad_id AND NOT s.oculta
     JOIN sociedades m ON m.id = v.sociedad_miembro_id AND NOT m.oculta
+    LEFT JOIN actos ac ON ac.id = v.acto_alta_id
+    LEFT JOIN boletines bo ON bo.id = ac.boletin_id
+   GROUP BY 1, 2
 `;
 
 let corriendo: Promise<RecalculoRed> | null = null;
@@ -80,18 +88,18 @@ export function recalcularMetricasRedEnSegundoPlano(motivo: string): void {
 // hilo arranca con el stripping de tipos nativo y falla con
 // ERR_MODULE_NOT_FOUND), así que el propio hilo registra tsx antes de
 // importar el archivo.
-function crearHilo(aristas: Array<[string, string]>): Worker {
+function crearHilo(datos: DatosHilo): Worker {
   if (!import.meta.url.endsWith(".ts")) {
-    return new Worker(new URL("./redMetricasWorker.js", import.meta.url), { workerData: aristas });
+    return new Worker(new URL("./redMetricasWorker.js", import.meta.url), { workerData: datos });
   }
   const archivo = new URL("./redMetricasWorker.ts", import.meta.url).href;
   const arranque = `import("tsx/esm/api").then(({ register }) => { register(); return import(${JSON.stringify(archivo)}); });`;
-  return new Worker(arranque, { eval: true, workerData: aristas });
+  return new Worker(arranque, { eval: true, workerData: datos });
 }
 
-function calcularEnHilo(aristas: Array<[string, string]>): Promise<ResultadoHilo> {
+function calcularEnHilo(datos: DatosHilo): Promise<ResultadoHilo> {
   return new Promise((resolve, reject) => {
-    const hilo = crearHilo(aristas);
+    const hilo = crearHilo(datos);
     let terminado = false;
     hilo.once("message", (m: { ok: true; resultado: ResultadoHilo } | { ok: false; error: string }) => {
       terminado = true;
@@ -111,8 +119,11 @@ function calcularEnHilo(aristas: Array<[string, string]>): Promise<ResultadoHilo
 
 async function recalcular(): Promise<RecalculoRed> {
   const t0 = performance.now();
-  const { rows } = await pool().query<{ a: string; b: string }>(SQL_ARISTAS);
-  const resultado = await calcularEnHilo(rows.map((r) => [r.a, r.b]));
+  const { rows } = await pool().query<{ a: string; b: string; f: string | null }>(SQL_ARISTAS);
+  const resultado = await calcularEnHilo({
+    aristas: rows.map((r) => [r.a, r.b]),
+    fechas: rows.map((r) => r.f),
+  });
   const duracionMs = Math.round(performance.now() - t0);
 
   const cliente = await pool().connect();
@@ -129,9 +140,11 @@ async function recalcular(): Promise<RecalculoRed> {
                             $6::float8[], $7::float8[], $8::int[], $9::int[], $10::float8[], $11::float8[])`,
       resultado.columnas,
     );
+    // La evolución (~100 KB) solo se guarda en la última fila: ver 053.
+    await cliente.query("UPDATE red_metricas_globales SET evolucion = NULL WHERE evolucion IS NOT NULL");
     const { rows: g } = await cliente.query<{ calculado_el: Date }>(
-      `INSERT INTO red_metricas_globales (datos, duracion_ms) VALUES ($1, $2) RETURNING calculado_el`,
-      [JSON.stringify(resultado.globales), duracionMs],
+      `INSERT INTO red_metricas_globales (datos, duracion_ms, evolucion) VALUES ($1, $2, $3) RETURNING calculado_el`,
+      [JSON.stringify(resultado.globales), duracionMs, JSON.stringify(resultado.evolucion)],
     );
     await cliente.query("COMMIT");
     console.log(
@@ -229,7 +242,11 @@ export async function obtenerMetricasRedAdmin(): Promise<MetricasRedAdmin> {
 
 // Al arrancar el backend: si nunca se calculó (primer deploy de esta
 // función), se calcula para que el panel no quede vacío hasta la noche.
+// Corre en el hilo aparte, así que no frena el arranque.
 export async function calcularMetricasRedSiFaltan(): Promise<void> {
-  const { rows } = await pool().query("SELECT 1 FROM red_metricas_globales LIMIT 1");
+  // También si falta la evolución de las islas (primer deploy de la 053).
+  const { rows } = await pool().query(
+    "SELECT 1 FROM red_metricas_globales WHERE evolucion IS NOT NULL LIMIT 1",
+  );
   if (rows.length === 0) await recalcularMetricasRed();
 }
