@@ -7,6 +7,7 @@ import {
   obtenerEvolucionAdmin,
 } from "../lib/adminApi";
 import { GraficoSerieTemporal } from "./GraficoSerieTemporal";
+import { etiquetaCorta, MESES, recortar } from "../lib/evolucionFormato";
 
 // Sección "Evolución" de Estadísticas (admin): series temporales armadas por
 // backend/src/evolucion.ts. Todo agregado; ninguna serie nombra personas.
@@ -34,16 +35,6 @@ const GRANULARIDADES: { id: GranularidadEvolucion; etiqueta: string }[] = [
   { id: "anio", etiqueta: "Año" },
 ];
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-function etiquetaCorta(periodo: string, g: GranularidadEvolucion): string {
-  const [a, m, d] = periodo.split("-");
-  const aa = a!.slice(2);
-  if (g === "anio") return a!;
-  if (g === "trimestre") return `T${Math.floor((Number(m) - 1) / 3) + 1} ${aa}`;
-  if (g === "mes") return `${MESES[Number(m) - 1]} ${aa}`;
-  return `${d}/${m}/${aa}`;
-}
 
 function etiquetaLarga(periodo: string, g: GranularidadEvolucion): string {
   const [a, m, d] = periodo.split("-");
@@ -62,7 +53,12 @@ function restarAnios(fecha: string, anios: number): string {
 const fmtFecha = (f: string) => f.split("-").reverse().join("/");
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function SeccionEvolucion() {
+export function SeccionEvolucion({
+  onDatos,
+}: {
+  /** Avisa los datos en pantalla (para el PDF del panel). */
+  onDatos?: (d: EvolucionAdmin | null) => void;
+} = {}) {
   const [rango, setRango] = useState<Rango>("3");
   const [granularidad, setGranularidad] = useState<GranularidadEvolucion>("mes");
   const [desdeManual, setDesdeManual] = useState("");
@@ -106,6 +102,8 @@ export function SeccionEvolucion() {
     // el rango, y meterlo dispararía una consulta por cada respuesta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rango, granularidad, desdeManual, hastaManual]);
+
+  useEffect(() => onDatos?.(datos), [datos, onDatos]);
 
   const puntos = datos?.puntos ?? [];
   const g = datos?.granularidad ?? granularidad;
@@ -447,8 +445,4 @@ function BloqueIslas({
       )}
     </div>
   );
-}
-
-function recortar(texto: string, max: number): string {
-  return texto.length > max ? `${texto.slice(0, max - 1)}…` : texto;
 }

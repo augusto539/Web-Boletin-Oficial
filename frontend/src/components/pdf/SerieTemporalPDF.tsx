@@ -61,7 +61,9 @@ export function SerieTemporalPDF({
   const valores = series.flatMap((s) => s.valores.filter((v): v is number => v !== null));
   const totales = etiquetas.map((_, i) => series.reduce((t, s) => t + (s.valores[i] ?? 0), 0));
   let piso = 0;
-  let techo = topeRedondo(Math.max(1, ...(modo === "barras" ? totales : valores)));
+  // Con el formato entero por defecto, un tope menor a 4 repite etiquetas (0, 0, 1, 1, 1).
+  const topeMinimo = formatearValor === num ? 4 : 1;
+  let techo = topeRedondo(Math.max(topeMinimo, ...(modo === "barras" ? totales : valores)));
   const ajustar = modo === "lineas" && !ejeDesdeCero && valores.length > 0;
   const minimo = modo === "lineas" ? (ajustar ? Math.min(...valores) : Math.min(0, ...valores)) : 0;
   if (minimo < 0 || ajustar) {

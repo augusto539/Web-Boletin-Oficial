@@ -29,6 +29,7 @@ import {
   recalcularInformesAdmin,
   vincularSocioJuridico,
   type EstadisticasAdmin,
+  type EvolucionAdmin,
   type GastoAnthropic,
   type LeadAdmin,
   type PersonaAdmin,
@@ -194,7 +195,7 @@ function RankingRed({
   );
 }
 
-function SeccionRed() {
+function SeccionRed({ onDatos }: { onDatos: (r: MetricasRedAdmin | null) => void }) {
   const [red, setRed] = useState<MetricasRedAdmin | null>(null);
   const [error, setError] = useState(false);
   const [recalculando, setRecalculando] = useState(false);
@@ -208,6 +209,7 @@ function SeccionRed() {
       .catch(() => setError(true));
   }
   useEffect(cargar, []);
+  useEffect(() => onDatos(red), [red, onDatos]);
 
   function recalcular() {
     setRecalculando(true);
@@ -388,6 +390,24 @@ function SeccionRed() {
 function TabEstadisticas() {
   const [est, setEst] = useState<EstadisticasAdmin | null>(null);
   const [gasto, setGasto] = useState<GastoAnthropic | null>(null);
+  const [red, setRed] = useState<MetricasRedAdmin | null>(null);
+  const [evolucion, setEvolucion] = useState<EvolucionAdmin | null>(null);
+  const [generandoPdf, setGenerandoPdf] = useState(false);
+  const [errorPdf, setErrorPdf] = useState(false);
+
+  async function descargarPdf() {
+    if (!est) return;
+    setGenerandoPdf(true);
+    setErrorPdf(false);
+    try {
+      const { exportarEstadisticasAdminPDF } = await import("../lib/exportarAdmin");
+      await exportarEstadisticasAdminPDF({ est, gasto, red, evolucion });
+    } catch {
+      setErrorPdf(true);
+    } finally {
+      setGenerandoPdf(false);
+    }
+  }
 
   useEffect(() => {
     obtenerEstadisticasAdmin()
@@ -405,6 +425,20 @@ function TabEstadisticas() {
 
   return (
     <div className="mt-6 space-y-10">
+      <div className="flex flex-wrap items-center justify-end gap-3 text-xs">
+        {errorPdf && <span className="font-bold text-red-600">No se pudo generar el PDF.</span>}
+        {!est && <span className="text-carbon/50">Cargando estadísticas…</span>}
+        <button
+          type="button"
+          onClick={descargarPdf}
+          disabled={!est || generandoPdf}
+          title="Todas las cifras y gráficos de esta pestaña, tal como están ahora (la evolución con el rango elegido)"
+          className="cursor-pointer rounded-full bg-vino px-4 py-2 font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {generandoPdf ? "Generando PDF…" : "Descargar PDF"}
+        </button>
+      </div>
+
       <CategoriaEstadisticas titulo="Base de datos">
         <TarjetaEstadistica
           etiqueta="Personas físicas ocultas"
@@ -466,7 +500,7 @@ function TabEstadisticas() {
         />
       </CategoriaEstadisticas>
 
-      <SeccionRed />
+      <SeccionRed onDatos={setRed} />
 
       <CategoriaEstadisticas titulo="Usuarios">
         <TarjetaEstadistica
@@ -488,7 +522,7 @@ function TabEstadisticas() {
         />
       </CategoriaEstadisticas>
 
-      <SeccionEvolucion />
+      <SeccionEvolucion onDatos={setEvolucion} />
     </div>
   );
 }
