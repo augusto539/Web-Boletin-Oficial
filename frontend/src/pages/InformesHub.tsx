@@ -118,7 +118,11 @@ export default function InformesHub() {
         </Reveal>
 
         <Reveal delay={0.08}>
-          <h2 className="mt-12 text-2xl font-bold">Estudios</h2>
+          <h2 className="mt-12 text-2xl font-bold">Informes en vivo</h2>
+          <p className="mt-1 max-w-2xl text-sm text-carbon/60">
+            Se recalculan solos con cada boletín nuevo: siempre muestran la
+            situación de hoy.
+          </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Link
               to="/informes/departamentos-mas-activos"
@@ -133,6 +137,45 @@ export default function InformesHub() {
               </p>
             </Link>
             <Link
+              to="/informes/red-societaria"
+              className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+            >
+              <h3 className="text-lg font-bold text-vino">
+                La red societaria de Mendoza
+              </h3>
+              <p className="mt-2 text-sm text-carbon/60">
+                Quién está conectado con quién: islas, puentes y comunidades,
+                recalculados cada noche.
+              </p>
+            </Link>
+          </div>
+{anios.length > 0 && (
+          <div>
+            <h3 className="mt-8 text-lg font-bold">Anuarios</h3>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {anios.map((anio) => (
+                <Link
+                  key={anio}
+                  to={`/informes/anuario-${anio}`}
+                  className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-carbon shadow-sm transition-colors hover:bg-vino hover:text-white"
+                >
+                  Anuario {anio}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        </Reveal>
+
+        <Reveal delay={0.1}>
+          <h2 className="mt-12 text-2xl font-bold">Estudios fechados</h2>
+          <p className="mt-1 max-w-2xl text-sm text-carbon/60">
+            Análisis hechos sobre los datos hasta julio de 2026. Sus cifras no
+            se actualizan solas; cada uno indica hasta cuándo llegan.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Link
               to="/informes/mujeres-fundadoras"
               className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
             >
@@ -142,19 +185,6 @@ export default function InformesHub() {
               <p className="mt-2 text-sm text-carbon/60">
                 Una brecha que no se cierra, y que se agranda cuanto más arriba
                 se mira.
-              </p>
-            </Link>
-            <Link
-              to="/informes/red-societaria"
-              className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
-            >
-              <p className="text-xs font-bold tracking-wider text-vino/70 uppercase">En vivo</p>
-              <h3 className="mt-1 text-lg font-bold text-vino">
-                La red societaria de Mendoza
-              </h3>
-              <p className="mt-2 text-sm text-carbon/60">
-                Quién está conectado con quién: islas, puentes y comunidades,
-                recalculados cada noche.
               </p>
             </Link>
             <Link
@@ -187,6 +217,10 @@ export default function InformesHub() {
         {NICHOS.length > 0 && (
           <Reveal delay={0.12}>
             <h2 className="mt-12 text-2xl font-bold">Nichos sectoriales</h2>
+            <p className="mt-1 max-w-2xl text-sm text-carbon/60">
+              Estudios fechados (datos hasta julio de 2026). El listado de
+              sociedades de cada uno se consulta en vivo.
+            </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {NICHOS.map((n) => (
                 <Link
@@ -202,22 +236,6 @@ export default function InformesHub() {
           </Reveal>
         )}
 
-        {anios.length > 0 && (
-          <Reveal delay={0.16}>
-            <h2 className="mt-12 text-2xl font-bold">Anuarios</h2>
-            <div className="mt-4 flex flex-wrap gap-3">
-              {anios.map((anio) => (
-                <Link
-                  key={anio}
-                  to={`/informes/anuario-${anio}`}
-                  className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-carbon shadow-sm transition-colors hover:bg-vino hover:text-white"
-                >
-                  Anuario {anio}
-                </Link>
-              ))}
-            </div>
-          </Reveal>
-        )}
 
         <Reveal delay={0.18}>
           <div className="mt-12">

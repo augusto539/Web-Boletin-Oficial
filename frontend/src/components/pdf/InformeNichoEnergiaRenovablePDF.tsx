@@ -10,6 +10,7 @@ import type { EntidadNicho } from "../../lib/informesApi";
 import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -24,6 +25,7 @@ export function InformeNichoEnergiaRenovablePDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Energía solar y eólica en Mendoza</Text>
           <Text style={e.subtitulo}>Dos olas, un mismo objetivo</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

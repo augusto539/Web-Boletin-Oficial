@@ -27,6 +27,7 @@ import { GraficoBarrasHorizontalPDF } from "./GraficoBarrasHorizontalPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { GraficoLineaPDF } from "./GraficoLineaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 const pct = (v: number) => `${v.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
@@ -48,6 +49,7 @@ export function InformeActividadesClaePDF() {
           <Text style={e.etiquetaTipo}>Informe de datos · Corte transversal</Text>
           <Text style={e.titulo}>Qué hacen realmente las empresas mendocinas</Text>
           <Text style={e.subtitulo}>Anatomía del nomenclador CLAE</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

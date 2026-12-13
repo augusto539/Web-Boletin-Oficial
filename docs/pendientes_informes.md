@@ -1,5 +1,11 @@
 # Pendientes de /informes (anotado el 13/12/2026)
 
+**Ambos puntos hechos el 13/12/2026.** Estudios fechados: `components/EtiquetaEstudio.tsx`
+(web), `pdf/EtiquetaEstudioPDF.tsx` y `ETIQUETA_ESTUDIO_HTML` en `seo.ts`; la fecha
+"julio de 2026" es `DATOS_HASTA_ESTUDIOS`. Para el próximo relevamiento hay que
+actualizarla ahí y en el hub. Informes en vivo: `EtiquetaEnVivo`. El hub tiene
+las secciones "Informes en vivo" y "Estudios fechados".
+
 ## 1. Etiqueta de fecha en todos los informes
 
 Casi todos los informes son **estudios fechados**: sus cifras están fijas en

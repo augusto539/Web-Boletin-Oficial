@@ -11,6 +11,7 @@ import { GraficoBarrasHorizontalPDF } from "./GraficoBarrasHorizontalPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 function formatearPesos(v: number): string {
@@ -29,6 +30,7 @@ export function InformeNichoReciclajePDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Reciclaje y economía circular en Mendoza</Text>
           <Text style={e.subtitulo}>De la chatarrería al "impacto ambiental" como marca</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

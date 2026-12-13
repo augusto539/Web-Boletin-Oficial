@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DescargarIcon } from "../components/DescargarIcon";
+import { EtiquetaEstudio } from "../components/EtiquetaEstudio";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoBarras } from "../components/GraficoBarras";
 import { GraficoBarrasHorizontal } from "../components/GraficoBarrasHorizontal";
@@ -103,6 +104,7 @@ export default function InformeActividadesClae() {
           <p className="mt-3 text-sm text-carbon/50">
             Julio de 2026 · Fuente: Boletín Oficial de Mendoza cruzado con el padrón CLAE de ARCA (2017–2026)
           </p>
+          <EtiquetaEstudio />
         </Reveal>
 
         <Reveal delay={0.05}>

@@ -11,6 +11,7 @@ import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -25,6 +26,7 @@ export function InformeNichoAgenciasViajesPDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Agencias de viajes en Mendoza</Text>
           <Text style={e.subtitulo}>La pandemia frenó la curva un año, no la cortó</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

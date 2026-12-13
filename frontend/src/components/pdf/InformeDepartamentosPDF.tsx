@@ -29,7 +29,7 @@ export function InformeDepartamentosPDF({
           <Text style={e.etiquetaTipo}>Informe</Text>
           <Text style={e.titulo}>Departamentos más activos en Mendoza</Text>
           <Text style={e.subtitulo}>
-            {actualizadoEl ? `Actualizado el ${fecha(actualizadoEl)}` : ""}
+            {actualizadoEl ? `Informe en vivo · actualizado el ${fecha(actualizadoEl)}` : ""}
           </Text>
         </View>
 

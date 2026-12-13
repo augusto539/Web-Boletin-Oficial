@@ -12,6 +12,7 @@ import type { EntidadNicho } from "../../lib/informesApi";
 import { GraficoBarrasHorizontalPDF } from "./GraficoBarrasHorizontalPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 const CATEGORIAS = [
@@ -33,6 +34,7 @@ export function InformeNichoServiciosProfesionalesPDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Abogados, contadores y escribanos en Mendoza</Text>
           <Text style={e.subtitulo}>Los profesionales que fabrican empresas</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

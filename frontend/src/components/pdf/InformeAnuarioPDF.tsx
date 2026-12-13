@@ -35,7 +35,7 @@ export function InformeAnuarioPDF({ anuario }: { anuario: Anuario }) {
         <View style={e.encabezado}>
           <Text style={e.etiquetaTipo}>Informe anual</Text>
           <Text style={e.titulo}>Anuario {anuario.anio}: sociedades constituidas en Mendoza</Text>
-          <Text style={e.subtitulo}>Actualizado el {fecha(anuario.actualizadoEl)}</Text>
+          <Text style={e.subtitulo}>Informe en vivo · actualizado el {fecha(anuario.actualizadoEl)}</Text>
         </View>
 
         <View style={e.seccion}>

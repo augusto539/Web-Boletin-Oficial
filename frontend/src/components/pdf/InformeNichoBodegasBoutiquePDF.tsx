@@ -9,6 +9,7 @@ import type { EntidadNicho } from "../../lib/informesApi";
 import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -23,6 +24,7 @@ export function InformeNichoBodegasBoutiquePDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Bodegas boutique en Mendoza</Text>
           <Text style={e.subtitulo}>La otra vitivinicultura mendocina</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

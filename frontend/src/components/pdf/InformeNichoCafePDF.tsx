@@ -6,6 +6,7 @@ import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -20,6 +21,7 @@ export function InformeNichoCafePDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Café de especialidad en Mendoza</Text>
           <Text style={e.subtitulo}>Crecimiento sostenido, sin el boom ni el colapso de la cerveza artesanal</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

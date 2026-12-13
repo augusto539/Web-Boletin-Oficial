@@ -12,6 +12,7 @@ import { fecha, hoyISO } from "../../lib/format";
 import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { estilosPDF as e, CARBON, VINO } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 const LEYENDA_TITULAR_SUPLENTE = [
@@ -29,6 +30,7 @@ export function InformeMujeresFundadorasPDF() {
           <Text style={e.subtitulo}>
             Una brecha que no se cierra, y que se agranda cuanto más arriba se mira
           </Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

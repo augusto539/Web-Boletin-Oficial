@@ -6,6 +6,7 @@ import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -22,6 +23,7 @@ export function InformeNichoFideicomisosPDF({ entidades }: Props) {
           <Text style={e.subtitulo}>
             El vehículo financiero del boom inmobiliario, no un servicio patrimonial genérico
           </Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

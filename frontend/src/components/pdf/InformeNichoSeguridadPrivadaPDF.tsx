@@ -10,6 +10,7 @@ import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoDonaPDF } from "./GraficoDonaPDF";
 import { MapaMendozaPDF } from "./MapaMendozaPDF";
 import { estilosPDF as e, CARBON } from "./estilosPDF";
+import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 
 interface Props {
@@ -24,6 +25,7 @@ export function InformeNichoSeguridadPrivadaPDF({ entidades }: Props) {
           <Text style={e.etiquetaTipo}>Informe de datos · Nichos sectoriales</Text>
           <Text style={e.titulo}>Seguridad privada en Mendoza</Text>
           <Text style={e.subtitulo}>El único rubro de la serie que no sintió la pandemia</Text>
+          <EtiquetaEstudioPDF />
         </View>
 
         <View style={e.seccion}>

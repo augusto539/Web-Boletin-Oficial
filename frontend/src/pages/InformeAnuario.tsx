@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { DescargarIcon } from "../components/DescargarIcon";
+import { EtiquetaEnVivo } from "../components/EtiquetaEstudio";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoBarras } from "../components/GraficoBarras";
 import { GraficoDona } from "../components/GraficoDona";
@@ -117,7 +118,7 @@ export default function InformeAnuario() {
                 Anuario {anio}: sociedades constituidas en Mendoza
               </h1>
               {anuario && (
-                <p className="mt-2 text-sm text-carbon/50">Actualizado el {fecha(anuario.actualizadoEl)}</p>
+                <EtiquetaEnVivo actualizado={fecha(anuario.actualizadoEl)} />
               )}
             </div>
             <button

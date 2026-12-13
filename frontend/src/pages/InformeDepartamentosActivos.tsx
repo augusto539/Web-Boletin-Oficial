@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DescargarIcon } from "../components/DescargarIcon";
+import { EtiquetaEnVivo } from "../components/EtiquetaEstudio";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoLineaDepartamentos } from "../components/GraficoLineaDepartamentos";
 import { MapaDepartamentos } from "../components/MapaDepartamentos";
@@ -73,7 +74,7 @@ export default function InformeDepartamentosActivos() {
                 del último año.
               </p>
               {datos?.actualizadoEl && (
-                <p className="mt-2 text-sm text-carbon/50">Actualizado el {fecha(datos.actualizadoEl)}</p>
+                <EtiquetaEnVivo actualizado={fecha(datos.actualizadoEl)} />
               )}
             </div>
             <button

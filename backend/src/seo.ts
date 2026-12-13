@@ -167,6 +167,11 @@ function escapeHtml(valor: string): string {
 // FuenteDatos.tsx en el frontend, mismo texto). `extraHtml` deja que
 // /informes/departamentos-mas-activos agregue su propio párrafo sobre
 // sociedades sin departamento dentro de la misma sección.
+// Estudios fechados (cifras fijas, no se recalculan). Mismo texto que
+// components/EtiquetaEstudio.tsx en el frontend.
+const ETIQUETA_ESTUDIO_HTML =
+  "<p><strong>Estudio fechado: datos hasta julio de 2026.</strong> Las cifras y gráficos no se actualizan solos.</p>";
+
 function fuenteDatosHtml(extraHtml = ""): string {
   return `
     <h2>Fuente y metodología</h2>
@@ -1042,7 +1047,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Departamentos más activos en Mendoza</h1>
-      ${actualizadoEl ? `<p>Actualizado el ${escapeHtml(actualizadoEl)}.</p>` : ""}
+      ${actualizadoEl ? `<p><strong>Informe en vivo.</strong> Actualizado el ${escapeHtml(actualizadoEl)}.</p>` : ""}
       <table>
         <thead><tr><th>Puesto</th><th>Departamento</th><th>Sociedades constituidas (histórico)</th><th>Último año</th><th>% del total</th></tr></thead>
         <tbody>${filasHtml}</tbody>
@@ -1191,7 +1196,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Anuario ${anio}: sociedades constituidas en Mendoza</h1>
-      ${actualizadoEl ? `<p>Actualizado el ${escapeHtml(actualizadoEl)}.</p>` : ""}
+      ${actualizadoEl ? `<p><strong>Informe en vivo.</strong> Actualizado el ${escapeHtml(actualizadoEl)}.</p>` : ""}
       <ul>
         <li>Sociedades constituidas: ${a.sociedades_constituidas}</li>
         <li>Personas involucradas: ${a.personas_involucradas}</li>
@@ -1260,6 +1265,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Cannabis y Cáñamo en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Entidades registradas en el Boletín Oficial · 2017–2026</p>
       <p>27 empresas y entidades de cannabis en Mendoza registradas en el Boletín Oficial entre 2017 y 2026, con casi la mitad nacida en 2025-2026: el rubro combina dos mundos, empresas comerciales que apuestan a la industria y asociaciones civiles orientadas al acceso a la salud.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1337,6 +1343,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Enoturismo en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>El negocio detrás de la Ruta del Vino</p>
       <p>Detrás de la postal de viñedos y degustaciones hay una industria formal que se puede medir: 43 empresas de enoturismo y turismo del vino en Mendoza se constituyeron con esa actividad real y específica desde 2017, y algo más de la mitad nació en los últimos tres años.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1413,6 +1420,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Bodegas boutique en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>La otra vitivinicultura mendocina</p>
       <p>63 bodegas y emprendimientos vitivinícolas chicos se constituyeron o registraron actividad en el Boletín Oficial de Mendoza entre 2017 y 2026, con una mediana de capital inicial de apenas $200.000. Lejos de las grandes bodegas industriales, es un flujo que no explota ni se apaga: se sostiene, año tras año, durante toda la década.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1487,6 +1495,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Energía solar y eólica en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Dos olas, un mismo objetivo</p>
       <p>Entre 2017 y 2026 se constituyeron 50 empresas de energía solar, eólica o renovable en Mendoza. Pero no llegaron de a poco: los datos muestran dos olas bien diferenciadas —una explosión en 2017 y un rebrote en 2024-2026—, separadas por un vacío de años que en 2023 fue absoluto.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1561,6 +1570,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Cripto y fintech en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>El termómetro del boom</p>
       <p>Catorce empresas alcanzan para contar una historia: las constituciones societarias de cripto y fintech en Mendoza siguen, con meses de rezago, el pulso del ciclo global de precio de Bitcoin. Cuando el mercado sube, aparecen empresas en el Boletín Oficial; cuando cae, el registro se apaga.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1637,6 +1647,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Desarrollo de software en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>El sector que estuvo ahí desde el primer día</p>
       <p>103 sociedades de desarrollo de software se constituyeron en Mendoza entre 2017 y 2026 — el nicho más grande de toda esta serie de informes. A diferencia de los rubros ligados a una moda o un ciclo de precios, el software estuvo presente desde el primer año del relevamiento, sin boom ni colapso.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1710,6 +1721,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Abogados, contadores y escribanos en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Los profesionales que fabrican empresas</p>
       <p>46 estudios profesionales se constituyeron como sociedad en Mendoza entre 2017 y 2026 — ninguno de ellos una escribanía. El rubro aparece en este informe desde dos lados distintos del mismo dato: como sociedades propias, y como los profesionales que, sin constituir un estudio, más se repiten entre los socios de las demás 19.485 sociedades de la base.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1801,6 +1813,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Arquitectura en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>27 estudios y una profesión de asociación media</p>
       <p>Hermano chico del informe de Servicios Profesionales: la arquitectura es otra profesión regulada por colegio propio que el nomenclador CLAE mezcla con la ingeniería en una categoría poco discriminante, y que ese informe no cubrió. 27 estudios constituidos como sociedad entre 2018 y 2026 — el nicho más chico de toda esta serie.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1878,6 +1891,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Café de especialidad en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Crecimiento sostenido, sin el boom ni el colapso de la cerveza artesanal</p>
       <p>42 sociedades cafeteras se constituyeron en Mendoza entre 2017 y 2026, casi todas nombradas explícitamente con "café" o "coffee" — a diferencia de otros nichos de esta serie, acá el propio nombre comercial es el filtro más confiable.</p>
       <h2>Resumen ejecutivo</h2>
@@ -1962,6 +1976,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Cerveza artesanal en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Un boom de tres años que no volvió a repetirse</p>
       <p>36 sociedades cerveceras se constituyeron en Mendoza entre 2017 y 2026: productoras artesanales, cervecerías-bar con elaboración propia y una cámara gremial del sector. El 72% se concentró en apenas tres años.</p>
       <h2>Resumen ejecutivo</h2>
@@ -2038,6 +2053,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Reciclaje y economía circular en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>De la chatarrería al "impacto ambiental" como marca</p>
       <p>41 sociedades se constituyeron en Mendoza entre 2018 y 2026 con la gestión, comercialización o reciclado de residuos como actividad central. No hay una única curva: tres oleadas sucesivas, por tipo de material y de negocio.</p>
       <h2>Resumen ejecutivo</h2>
@@ -2115,6 +2131,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Servicios de fideicomisos en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>El vehículo financiero del boom inmobiliario, no un servicio patrimonial genérico</p>
       <p>63 sociedades identificadas vía el código CLAE "Servicios de fideicomisos" — el universo más chico de la serie, pero el más nítido en su identidad real: pese al nombre oficial, en Mendoza esta figura es casi por completo el vehículo legal del "fideicomiso al costo" inmobiliario.</p>
       <h2>Resumen ejecutivo</h2>
@@ -2218,6 +2235,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Agencias de viajes en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>La pandemia frenó la curva un año, no la cortó</p>
       <p>168 agencias de viajes identificadas entre 2017 y 2026 — el universo más grande de esta serie hasta ahora, construido con el código CLAE oficial (791100 minorista o 791200 mayorista) en vez de una búsqueda de texto libre.</p>
       <h2>Resumen ejecutivo</h2>
@@ -2300,6 +2318,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Seguridad privada en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>El único rubro de la serie que no sintió la pandemia</p>
       <p>136 empresas de seguridad privada identificadas entre 2017 y 2026, vía el código CLAE 801090 ("Servicios de seguridad e investigación n.c.p.") declarado como actividad principal — mismo método por clasificación oficial que el informe anterior de esta serie (Agencias de Viajes).</p>
       <h2>Resumen ejecutivo</h2>
@@ -2382,6 +2401,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Las mujeres que fundan empresas en Mendoza</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Una brecha que no se cierra, y que se agranda cuanto más arriba se mira</p>
       <p>No es un nicho sectorial: es un corte transversal de toda la base (33.694 personas físicas, 62.201 vínculos) mirado a través de una única variable — el género inferido de cada persona.</p>
       <h2>Resumen ejecutivo</h2>
@@ -2491,6 +2511,7 @@ seoRouter.get(
     const contentHtml = `
     <main>
       <h1>Qué hacen realmente las empresas mendocinas</h1>
+      ${ETIQUETA_ESTUDIO_HTML}
       <p>Anatomía del nomenclador CLAE</p>
       <p>Este informe no analiza un rubro: analiza el instrumento con el que se clasifican todos los rubros. Sobre 25.583 asignaciones de actividad a 11.918 sociedades mendocinas, mide qué declara cada empresa que hace, qué actividades abandona, qué combinaciones forman cadenas de valor reales, y cuánto de la economía mendocina termina metida en cajones de sastre porque el nomenclador no tiene una casilla mejor.</p>
       <h2>Resumen ejecutivo</h2>

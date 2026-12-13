@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DescargarIcon } from "../components/DescargarIcon";
+import { EtiquetaEstudio } from "../components/EtiquetaEstudio";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoBarras } from "../components/GraficoBarras";
 import { GraficoDona } from "../components/GraficoDona";
@@ -83,6 +84,7 @@ export default function InformeMujeresFundadoras() {
           <p className="mt-3 text-sm text-carbon/50">
             Julio de 2026 · Fuente: Boletín Oficial de la Provincia de Mendoza (2017–2026)
           </p>
+          <EtiquetaEstudio />
         </Reveal>
 
         <Reveal delay={0.05}>

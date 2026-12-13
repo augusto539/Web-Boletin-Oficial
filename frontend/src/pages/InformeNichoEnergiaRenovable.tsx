@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { DescargarIcon } from "../components/DescargarIcon";
+import { EtiquetaEstudio } from "../components/EtiquetaEstudio";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoBarras } from "../components/GraficoBarras";
 import { MapaMendoza } from "../components/MapaMendoza";
@@ -85,6 +86,7 @@ export default function InformeNichoEnergiaRenovable() {
             Julio de 2026 · Cuarto de la serie de nichos sectoriales · Fuente: Boletín Oficial de la
             Provincia de Mendoza (2017–2026)
           </p>
+          <EtiquetaEstudio nota="El listado de sociedades se consulta en vivo." />
         </Reveal>
 
         <Reveal delay={0.05}>
