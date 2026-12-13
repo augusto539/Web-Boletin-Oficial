@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { type Request, type Response, Router } from "express";
 import { Pool } from "pg";
 import { asyncHandler } from "./asyncHandler.js";
+import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
 import {
   DEPARTAMENTOS_CANNABIS,
@@ -887,6 +888,7 @@ seoRouter.get(
         <li><a href="/informes/mujeres-fundadoras">Las Mujeres que Fundan Empresas en Mendoza</a></li>
         <li><a href="/informes/actividades-clae">Qué hacen realmente las empresas mendocinas: anatomía del nomenclador CLAE</a></li>
         <li><a href="/informes/red-societaria">La red societaria de Mendoza, en vivo</a></li>
+        <li><a href="/informes/pandemia">La pandemia y la creación de sociedades en Mendoza</a></li>
         <li><a href="/informes/analisis-redes">El mapa oculto de las sociedades mendocinas: análisis de redes</a></li>
       </ul>
       <h2>Nichos sectoriales</h2>
@@ -911,6 +913,51 @@ seoRouter.get(
     </main>
   `.trim();
 
+    res.set("Content-Type", "text/html; charset=utf-8");
+    res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
+  }),
+);
+
+// Estudio "La pandemia y la creación de sociedades": mismas cifras que la
+// página (informePandemia.ts), como HTML real para crawlers.
+seoRouter.get(
+  "/informes/pandemia",
+  asyncHandler(async (_req: Request, res: Response, next) => {
+    const base = leerIndexHtml();
+    if (!base) return next();
+    const d = await obtenerInformePandemia();
+    const n = (v: number) => Math.round(v).toLocaleString("es-AR");
+    const f = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+    const a = d.aislamiento;
+    const anio = (y: number) => d.anios.find((x) => x.anio === y);
+    const a19 = anio(2019);
+    const a20 = anio(2020);
+    const title = "La pandemia y la creación de sociedades en Mendoza | INGcome";
+    const description = `Entre el ${f(a.desde)} y el ${f(a.hasta)} se firmaron solo ${n(a.firmadas)} constituciones de sociedades en Mendoza. Por qué se frenaron, cómo fue el rebote y qué cambió, con datos del Boletín Oficial.`;
+    const canonical = `${siteUrl()}/informes/pandemia`;
+    const filasPeriodos = d.periodos
+      .map(
+        (p) =>
+          `<tr><td>${escapeHtml(p.etiqueta)} (${escapeHtml(p.detalle)})</td><td>${n(p.constituciones)}</td><td>${p.porSemana.toLocaleString("es-AR", { maximumFractionDigits: 1 })}</td><td>${Math.round(p.tipos.sas)}%</td></tr>`,
+      )
+      .join("");
+    const contentHtml = `
+    <main>
+      <h1>La pandemia y la creación de sociedades en Mendoza</h1>
+      <p><strong>Estudio fechado: datos de 2019 a 2022.</strong> Período cerrado: las cifras se calculan sobre la base y solo cambian si una sociedad pide la baja de sus datos.</p>
+      <p>Entre el ${f(a.desde)} y el ${f(a.hasta)} se firmaron ${n(a.firmadas)} constituciones de sociedades en toda la provincia, y el Boletín Oficial nunca dejó de publicarse. Para crear una S.A.S. había que certificar firmas ante escribano, banco, juez o la Dirección de Personas Jurídicas (Resolución DPJ 420/2020), y durante el aislamiento las cuatro vías estuvieron cerradas.</p>
+      <p>La recuperación coincide con la reapertura de Personas Jurídicas para todos los trámites el 14/05/2020 (Resolución DPJ 875/2020).${a19 && a20 ? ` 2020 cerró con ${n(a20.total)} constituciones contra ${n(a19.total)} en 2019, y el segundo semestre de 2020 (${n(a20.segundoSemestre)}) superó al de 2019 (${n(a19.segundoSemestre)}).` : ""}</p>
+      <h2>Las sociedades publicadas durante el aislamiento</h2>
+      <ul>${d.coladas.map((c) => `<li><a href="/sociedad/${c.sociedadId}">${escapeHtml(c.nombre)}</a>: firmada el ${c.firmada ? f(c.firmada) : "—"}, publicada el ${f(c.publicada)}</li>`).join("")}</ul>
+      <h2>Constituciones por año</h2>
+      <table><thead><tr><th>Año</th><th>Constituciones</th><th>Segundo semestre</th></tr></thead>
+        <tbody>${d.anios.map((x) => `<tr><td>${x.anio}</td><td>${n(x.total)}</td><td>${n(x.segundoSemestre)}</td></tr>`).join("")}</tbody></table>
+      <h2>Antes, durante y después</h2>
+      <table><thead><tr><th>Período</th><th>Constituciones</th><th>Por semana</th><th>S.A.S.</th></tr></thead>
+        <tbody>${filasPeriodos}</tbody></table>
+      ${fuenteDatosHtml()}
+    </main>
+  `.trim();
     res.set("Content-Type", "text/html; charset=utf-8");
     res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
   }),
@@ -2792,6 +2839,7 @@ seoRouter.get(
       `  <url><loc>${siteUrl()}/informes/mujeres-fundadoras</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/actividades-clae</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/red-societaria</loc><lastmod>${hoy}</lastmod></url>`,
+      `  <url><loc>${siteUrl()}/informes/pandemia</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/analisis-redes</loc><lastmod>${hoy}</lastmod></url>`,
       ...anios.map(
         (a) =>

@@ -11,18 +11,21 @@ export function EtiquetaEstudio({
   datosHasta = DATOS_HASTA_ESTUDIOS,
   enVivo,
   nota,
+  aclaracion = "Las cifras y gráficos no se actualizan solos.",
 }: {
   datosHasta?: string;
+  /** Reemplaza "Las cifras y gráficos no se actualizan solos." */
+  aclaracion?: string;
   enVivo?: { to: string; texto: string };
   nota?: string;
 }) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-carbon/60">
       <span className="rounded-full bg-vino/10 px-3 py-1 text-xs font-bold text-vino">
-        Estudio fechado · datos hasta {datosHasta}
+        Estudio fechado · {datosHasta.startsWith("de ") ? `datos ${datosHasta}` : `datos hasta ${datosHasta}`}
       </span>
       <span>
-        Las cifras y gráficos no se actualizan solos.{nota ? ` ${nota}` : ""}
+        {aclaracion}{nota ? ` ${nota}` : ""}
         {enVivo && (
           <>
             {" "}

@@ -164,3 +164,44 @@ export interface InformeRed {
 export function obtenerInformeRed(): Promise<InformeRed> {
   return get("/api/informes/red-societaria");
 }
+
+// "La pandemia y la creación de sociedades en Mendoza" (estudio fechado,
+// cifras calculadas de la base): ver backend/src/informePandemia.ts.
+export interface PeriodoPandemia {
+  clave: "pre" | "aislamiento" | "distanciamiento" | "pos";
+  etiqueta: string;
+  detalle: string;
+  constituciones: number;
+  semanas: number;
+  porSemana: number;
+  tipos: { sas: number; srl: number; sa: number; otras: number };
+  miembrosPorConstitucion: number | null;
+  debutantes: number | null;
+}
+
+export interface InformePandemia {
+  generadoEl: string;
+  semanas: { semana: string; boletines: number; publicadas: number; firmadas: number }[];
+  meses: { mes: string; constituciones: number }[];
+  anios: { anio: number; total: number; segundoSemestre: number; sas: number }[];
+  aislamiento: {
+    desde: string;
+    hasta: string;
+    publicadasDesde: string;
+    firmadas: number;
+    firmadasPublicadasDespues: number;
+    publicadas: number;
+  };
+  coladas: { sociedadId: string; nombre: string; firmada: string | null; publicada: string; actividad: string | null }[];
+  demoraMensual: { mes: string; dias: number | null }[];
+  primeraQuincenaMarzo: { anio: number; firmas: number }[];
+  periodos: PeriodoPandemia[];
+  actividades: { grupo: string; porPeriodo: Record<string, number> }[];
+  actividadesConDato: Record<string, number>;
+  departamentos: { departamento: string; porPeriodo: Record<string, number> }[];
+  departamentosConDato: Record<string, number>;
+}
+
+export function obtenerInformePandemia(): Promise<InformePandemia> {
+  return get("/api/informes/pandemia");
+}

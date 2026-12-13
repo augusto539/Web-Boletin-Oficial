@@ -188,6 +188,18 @@ export default function InformesHub() {
               </p>
             </Link>
             <Link
+              to="/informes/pandemia"
+              className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+            >
+              <h3 className="text-lg font-bold text-vino">
+                La pandemia y la creación de sociedades
+              </h3>
+              <p className="mt-2 text-sm text-carbon/60">
+                Siete semanas sin sociedades nuevas en 2020: por qué pasó y
+                cómo fue el rebote.
+              </p>
+            </Link>
+            <Link
               to="/informes/analisis-redes"
               className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
             >

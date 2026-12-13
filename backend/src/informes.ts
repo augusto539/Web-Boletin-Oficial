@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
+import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
 
 // Precómputo de /informes (ver docs/pendientes.md). A diferencia del resto
@@ -353,6 +354,14 @@ informesPublicoRouter.get(
     const informe = await obtenerInformeRed();
     if (!informe) return res.status(404).json({ error: "La red todavía no se calculó." });
     return res.json(informe);
+  }),
+);
+
+// Estudio fechado "La pandemia y la creación de sociedades" (informePandemia.ts).
+informesPublicoRouter.get(
+  "/pandemia",
+  asyncHandler(async (_req, res) => {
+    res.json(await obtenerInformePandemia());
   }),
 );
 

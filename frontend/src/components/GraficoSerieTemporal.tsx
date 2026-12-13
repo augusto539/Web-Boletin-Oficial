@@ -4,7 +4,6 @@ const ANCHO = 640;
 const ALTO = 300;
 const MARGEN = { arriba: 16, abajo: 30, izquierda: 46, derecha: 12 };
 const PLOT_ANCHO = ANCHO - MARGEN.izquierda - MARGEN.derecha;
-const PLOT_ALTO = ALTO - MARGEN.arriba - MARGEN.abajo;
 // Con más puntos que esto las etiquetas del eje X se pisan: se muestra una
 // de cada tantas (el tooltip siempre muestra la del punto).
 const MAX_ETIQUETAS_EJE = 12;
@@ -22,6 +21,20 @@ function topeRedondo(m: number): number {
   if (m <= 0) return 1;
   const unidad = 10 ** Math.floor(Math.log10(m / 4));
   return Math.ceil(m / (4 * unidad)) * 4 * unidad;
+}
+
+/** Tramo sombreado del eje X (índices inclusive), p. ej. una fase. */
+export interface BandaTemporal {
+  desde: number;
+  hasta: number;
+  etiqueta: string;
+  color?: string;
+}
+
+/** Evento puntual: línea vertical con un número; la referencia va en `pie`. */
+export interface MarcaTemporal {
+  indice: number;
+  etiqueta: string;
 }
 
 interface HoverInfo {
@@ -44,6 +57,8 @@ export function GraficoSerieTemporal({
   modo,
   formatearValor,
   pie,
+  bandas,
+  marcas,
 }: {
   titulo: string;
   subtitulo?: string;
@@ -56,8 +71,14 @@ export function GraficoSerieTemporal({
   formatearValor?: (v: number) => string;
   /** Nota debajo del gráfico. */
   pie?: ReactNode;
+  bandas?: BandaTemporal[];
+  /** Se numeran 1, 2, 3… en el orden recibido. */
+  marcas?: MarcaTemporal[];
 }) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  // Con marcas hace falta lugar arriba para los números.
+  const M = { ...MARGEN, arriba: marcas?.length ? 34 : MARGEN.arriba };
+  const PA = ALTO - M.arriba - M.abajo;
   const n = etiquetas.length;
   const mostrar = formatearValor ?? ((v: number) => v.toLocaleString("es-AR"));
 
@@ -74,11 +95,11 @@ export function GraficoSerieTemporal({
   // Barras: cada punto ocupa una columna. Líneas/áreas: de borde a borde.
   const x = (i: number) =>
     modo === "barras"
-      ? MARGEN.izquierda + i * paso + paso / 2
+      ? M.izquierda + i * paso + paso / 2
       : n <= 1
-        ? MARGEN.izquierda + PLOT_ANCHO / 2
-        : MARGEN.izquierda + (i / (n - 1)) * PLOT_ANCHO;
-  const y = (v: number) => MARGEN.arriba + PLOT_ALTO - (v / max) * PLOT_ALTO;
+        ? M.izquierda + PLOT_ANCHO / 2
+        : M.izquierda + (i / (n - 1)) * PLOT_ANCHO;
+  const y = (v: number) => M.arriba + PA - (v / max) * PA;
   const anchoColumna = modo === "barras" ? paso : n <= 1 ? PLOT_ANCHO : PLOT_ANCHO / (n - 1);
 
   const cadaCuanto = Math.max(1, Math.ceil(n / MAX_ETIQUETAS_EJE));
@@ -125,12 +146,22 @@ export function GraficoSerieTemporal({
           <p className="font-bold">{titulo}</p>
           {subtitulo && <p className="mt-1 text-xs text-carbon/50">{subtitulo}</p>}
         </div>
-        {series.length > 1 && (
+        {(series.length > 1 || (bandas?.length ?? 0) > 0) && (
           <ul className="flex flex-wrap gap-3">
-            {series.map((s) => (
-              <li key={s.nombre} className="flex items-center gap-1.5 text-xs text-carbon/70">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
-                {s.nombre}
+            {series.length > 1 &&
+              series.map((s) => (
+                <li key={s.nombre} className="flex items-center gap-1.5 text-xs text-carbon/70">
+                  <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
+                  {s.nombre}
+                </li>
+              ))}
+            {bandas?.map((b) => (
+              <li key={`banda-${b.etiqueta}`} className="flex items-center gap-1.5 text-xs text-carbon/70">
+                <span
+                  className="inline-block h-2.5 w-3.5 rounded-sm"
+                  style={{ backgroundColor: b.color ?? "#691824", opacity: 0.3 }}
+                />
+                {b.etiqueta}
               </li>
             ))}
           </ul>
@@ -142,20 +173,38 @@ export function GraficoSerieTemporal({
       ) : (
         <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-label={titulo} className="mt-5 w-full">
           {paradasGrilla.map((p) => {
-            const yPos = MARGEN.arriba + PLOT_ALTO - p * PLOT_ALTO;
+            const yPos = M.arriba + PA - p * PA;
             return (
               <g key={p}>
                 <line
-                  x1={MARGEN.izquierda}
-                  x2={ANCHO - MARGEN.derecha}
+                  x1={M.izquierda}
+                  x2={ANCHO - M.derecha}
                   y1={yPos}
                   y2={yPos}
                   stroke="#e5e5e5"
                   strokeWidth={1}
                 />
-                <text x={MARGEN.izquierda - 8} y={yPos + 3} textAnchor="end" style={{ fontSize: 9, fill: "#999" }}>
+                <text x={M.izquierda - 8} y={yPos + 3} textAnchor="end" style={{ fontSize: 9, fill: "#999" }}>
                   {textoGrilla(p)}
                 </text>
+              </g>
+            );
+          })}
+
+          {bandas?.map((b) => {
+            const x0 = x(b.desde) - anchoColumna / 2;
+            const x1 = x(b.hasta) + anchoColumna / 2;
+            const izq = Math.max(M.izquierda, x0);
+            const der = Math.min(ANCHO - M.derecha, x1);
+            return (
+              <g key={`${b.etiqueta}-${b.desde}`}>
+                <rect x={izq} y={M.arriba} width={Math.max(0, der - izq)} height={PA} fill={b.color ?? "#691824"} opacity={0.12} />
+                {/* El rótulo va adentro solo si entra; si no, queda en la leyenda. */}
+                {der - izq > b.etiqueta.length * 5.6 + 8 && (
+                  <text x={izq + 4} y={M.arriba + 11} style={{ fontSize: 9, fill: "#691824", fontWeight: 700 }}>
+                    {b.etiqueta}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -210,27 +259,46 @@ export function GraficoSerieTemporal({
             <line
               x1={x(hover.indice)}
               x2={x(hover.indice)}
-              y1={MARGEN.arriba}
-              y2={MARGEN.arriba + PLOT_ALTO}
+              y1={M.arriba}
+              y2={M.arriba + PA}
               stroke="#191d20"
               strokeOpacity={0.3}
               strokeWidth={1}
             />
           )}
 
+          {marcas?.map((m, k) => (
+            <g key={`${m.etiqueta}-${m.indice}`}>
+              <title>{`${k + 1}. ${m.etiqueta}`}</title>
+              <line
+                x1={x(m.indice)}
+                x2={x(m.indice)}
+                y1={M.arriba - 8}
+                y2={M.arriba + PA}
+                stroke="#191d20"
+                strokeOpacity={0.45}
+                strokeDasharray="3 3"
+              />
+              <circle cx={x(m.indice)} cy={M.arriba - 16} r={8} fill="#191d20" />
+              <text x={x(m.indice)} y={M.arriba - 13} textAnchor="middle" style={{ fontSize: 9, fill: "#fff", fontWeight: 700 }}>
+                {k + 1}
+              </text>
+            </g>
+          ))}
+
           {etiquetas.map((etiqueta, i) => (
             <g key={i}>
               <rect
                 x={x(i) - anchoColumna / 2}
-                y={MARGEN.arriba}
+                y={M.arriba}
                 width={anchoColumna}
-                height={PLOT_ALTO}
+                height={PA}
                 fill="transparent"
                 onMouseMove={(e) => setHover({ indice: i, x: e.clientX, y: e.clientY })}
                 onMouseLeave={() => setHover(null)}
               />
               {i % cadaCuanto === 0 && (
-                <text x={x(i)} y={ALTO - MARGEN.abajo + 18} textAnchor="middle" style={{ fontSize: 10, fill: "#666" }}>
+                <text x={x(i)} y={ALTO - M.abajo + 18} textAnchor="middle" style={{ fontSize: 10, fill: "#666" }}>
                   {etiqueta}
                 </text>
               )}
