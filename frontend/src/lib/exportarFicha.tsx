@@ -5,6 +5,7 @@ import { FichaSociedadPDF } from "../components/pdf/FichaSociedadPDF";
 import type { SociedadAgrupada } from "../pages/Persona";
 import type { ActoAgrupado, VinculoAgrupado } from "../pages/Sociedad";
 import { cuit as formatCuit, dato, fecha, formatDomicilio, listaConY, moneda, porcentaje, siNo } from "./format";
+import { imagenGrafoFicha } from "./imagenGrafoFicha";
 import { obtenerMetricasRed } from "./posicionEnRed";
 import type { PersonaFisica, Sociedad } from "./queries";
 
@@ -51,22 +52,34 @@ export async function exportarSociedadPDF(
   vinculos: VinculoAgrupado[],
   actos: ActoAgrupado[],
 ) {
-  const metricasRed = await obtenerMetricasRed("sociedad", sociedad.id);
+  const [metricasRed, imagenGrafo] = await Promise.all([
+    obtenerMetricasRed("sociedad", sociedad.id),
+    imagenGrafoFicha("sociedad", sociedad.id, sociedad.nombre),
+  ]);
   const blob = await pdf(
     <FichaSociedadPDF
       sociedad={sociedad}
       vinculos={vinculos}
       actos={actos}
       metricasRed={metricasRed}
+      imagenGrafo={imagenGrafo}
     />,
   ).toBlob();
   descargarBlob(blob, `${slug(sociedad.nombre) || "sociedad"}.pdf`);
 }
 
 export async function exportarPersonaPDF(persona: PersonaFisica, sociedades: SociedadAgrupada[]) {
-  const metricasRed = await obtenerMetricasRed("persona", persona.id);
+  const [metricasRed, imagenGrafo] = await Promise.all([
+    obtenerMetricasRed("persona", persona.id),
+    imagenGrafoFicha("persona", persona.id, persona.nombre),
+  ]);
   const blob = await pdf(
-    <FichaPersonaPDF persona={persona} sociedades={sociedades} metricasRed={metricasRed} />,
+    <FichaPersonaPDF
+      persona={persona}
+      sociedades={sociedades}
+      metricasRed={metricasRed}
+      imagenGrafo={imagenGrafo}
+    />,
   ).toBlob();
   descargarBlob(blob, `${slug(persona.nombre) || "persona"}.pdf`);
 }

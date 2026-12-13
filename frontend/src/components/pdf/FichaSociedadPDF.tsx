@@ -13,7 +13,9 @@ import {
 } from "../../lib/format";
 import type { MetricasRed, Sociedad } from "../../lib/queries";
 import type { ActoAgrupado, VinculoAgrupado } from "../../pages/Sociedad";
+import type { ImagenGrafo } from "../../lib/imagenGrafoFicha";
 import { estilosPDF as e } from "./estilosPDF";
+import { PaginaGrafoPDF } from "./PaginaGrafoPDF";
 import { PosicionEnRedPDF } from "./PosicionEnRedPDF";
 
 function Campo({ etiqueta, valor, ancho }: { etiqueta: string; valor: string; ancho?: boolean }) {
@@ -30,11 +32,13 @@ export function FichaSociedadPDF({
   vinculos,
   actos,
   metricasRed,
+  imagenGrafo,
 }: {
   sociedad: Sociedad;
   vinculos: VinculoAgrupado[];
   actos: ActoAgrupado[];
   metricasRed?: MetricasRed | null;
+  imagenGrafo?: ImagenGrafo | null;
 }) {
   return (
     <Document title={`INGcome — ${sociedad.nombre}`}>
@@ -184,6 +188,9 @@ export function FichaSociedadPDF({
           <Text>Generado el {fecha(hoyISO())}</Text>
         </View>
       </Page>
+      {imagenGrafo && (
+        <PaginaGrafoPDF tipo="sociedad" nombre={sociedad.nombre} imagen={imagenGrafo} />
+      )}
     </Document>
   );
 }

@@ -11,7 +11,9 @@ import {
 } from "../../lib/format";
 import type { MetricasRed, PersonaFisica } from "../../lib/queries";
 import type { SociedadAgrupada } from "../../pages/Persona";
+import type { ImagenGrafo } from "../../lib/imagenGrafoFicha";
 import { estilosPDF as e } from "./estilosPDF";
+import { PaginaGrafoPDF } from "./PaginaGrafoPDF";
 import { PosicionEnRedPDF } from "./PosicionEnRedPDF";
 
 function Campo({ etiqueta, valor }: { etiqueta: string; valor: string }) {
@@ -27,10 +29,12 @@ export function FichaPersonaPDF({
   persona,
   sociedades,
   metricasRed,
+  imagenGrafo,
 }: {
   persona: PersonaFisica;
   sociedades: SociedadAgrupada[];
   metricasRed?: MetricasRed | null;
+  imagenGrafo?: ImagenGrafo | null;
 }) {
   return (
     <Document title={`INGcome — ${persona.nombre}`}>
@@ -108,6 +112,9 @@ export function FichaPersonaPDF({
           <Text>Generado el {fecha(hoyISO())}</Text>
         </View>
       </Page>
+      {imagenGrafo && (
+        <PaginaGrafoPDF tipo="persona" nombre={persona.nombre} imagen={imagenGrafo} />
+      )}
     </Document>
   );
 }

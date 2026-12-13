@@ -3,35 +3,17 @@ import cytoscape from "cytoscape";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { trackEvent } from "../lib/analytics";
+import {
+  COLORES_GRAFO,
+  ESTILO_GRAFO_FICHA,
+  GRIS_SIN_ACTOS,
+  LAYOUT_GRAFO_FICHA,
+  elementosGrafoSociedad,
+} from "../lib/grafoFicha";
 import { GRAFO, type DataGrafo, type Id } from "../lib/queries";
 import { ajustarSiGrafoChico } from "./grafoVista";
 
-const COLORES: Record<string, string> = {
-  sociedad: "#691824",
-  persona: "#191d20",
-  escribano: "#8a2433",
-};
-const GRIS_SIN_ACTOS = "#c9c9c9";
-
 const FACTOR_ZOOM = 1.2;
-
-function idNodo(tipo: string | null, id: Id | null): string {
-  return `${tipo ?? "x"}-${id ?? "0"}`;
-}
-
-// La base real tiene ~100 variantes de nombres de rol (Socio, Socia, Socia
-// Comanditada, Accionista, Socio Cedente...), así que la detección es por
-// substring, no por catálogo cerrado.
-function esSocio(relacion: string | null): boolean {
-  return /soci[oa]|accionista/i.test(relacion ?? "");
-}
-
-// Los escribanos ya no son un tipo de nodo aparte (origen_tipo siempre es
-// 'persona' o 'sociedad' en la vista real) — se detectan por el texto de la
-// relación ("Escribano interviniente" desde el acto, o el rol "Escribano").
-function esEscribano(relacion: string | null): boolean {
-  return /escribano/i.test(relacion ?? "");
-}
 
 export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -42,73 +24,9 @@ export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: 
   useEffect(() => {
     if (!contenedor.current || !data) return;
 
-    const aristas = data.grafoDeSociedad.nodes;
-    const central = idNodo("sociedad", sociedadId);
-
-    // relacion describe el rol del ORIGEN de la arista respecto del destino
-    // (ej: "López es Director Titular DE Inversiones del Oeste"), así que
-    // solo se cuelga del nodo origen — nunca del destino, que no tiene ese
-    // rol, es quien lo recibe.
-    const relacionesPorNodo = new Map<string, Set<string>>();
-    function registrarRelacion(clave: string, relacion: string | null) {
-      if (clave === central || !relacion) return;
-      if (!relacionesPorNodo.has(clave)) relacionesPorNodo.set(clave, new Set());
-      relacionesPorNodo.get(clave)!.add(relacion);
-    }
-    for (const a of aristas) {
-      registrarRelacion(idNodo(a.origenTipo, a.origenId), a.relacion);
-    }
-
-    // Una sociedad sin actos propios capturados (típicamente, recién
-    // promovida desde un socio jurídico sin resolver — ver
-    // 036_socios_juridicos.sql) puede aparecer como origen o como destino
-    // según la arista, así que se agrega desde los dos lados.
-    const sinActosPorNodo = new Map<string, boolean>();
-    for (const a of aristas) {
-      if (a.origenSinActos) sinActosPorNodo.set(idNodo(a.origenTipo, a.origenId), true);
-      if (a.destinoSinActos) sinActosPorNodo.set(idNodo(a.destinoTipo, a.destinoId), true);
-    }
-
-    const nodos = new Map<string, cytoscape.ElementDefinition>();
-    nodos.set(central, {
-      data: {
-        id: central,
-        label: nombre,
-        tipo: "sociedad",
-        central: true,
-        sinActos: sinActosPorNodo.get(central) ?? false,
-      },
-    });
-
-    function agregarNodo(tipo: string | null, id: Id | null, nombreNodo: string | null) {
-      const clave = idNodo(tipo, id);
-      if (clave === central || nodos.has(clave)) return;
-      const relaciones = [...(relacionesPorNodo.get(clave) ?? [])];
-      const escribano = relaciones.some(esEscribano);
-      const sinActos = sinActosPorNodo.get(clave) ?? false;
-      const label = relaciones.length > 0
-        ? `${nombreNodo ?? "(sin nombre)"}\n(${relaciones.join(", ")})`
-        : (nombreNodo ?? "(sin nombre)");
-      nodos.set(clave, {
-        data: { id: clave, label, tipo: tipo ?? "x", central: false, escribano, sinActos },
-      });
-    }
-    for (const a of aristas) {
-      agregarNodo(a.origenTipo, a.origenId, a.origenNombre);
-      agregarNodo(a.destinoTipo, a.destinoId, a.destinoNombre);
-    }
-
-    const elementos: cytoscape.ElementDefinition[] = [
-      ...nodos.values(),
-      ...aristas.map((a, i) => ({
-        data: {
-          id: `e${i}`,
-          source: idNodo(a.origenTipo, a.origenId),
-          target: idNodo(a.destinoTipo, a.destinoId),
-          socio: esSocio(a.relacion),
-        },
-      })),
-    ];
+    // Nodos, aristas, estilos y layout: lib/grafoFicha.ts (compartido con
+    // la imagen del grafo en el PDF descargable).
+    const elementos = elementosGrafoSociedad(data.grafoDeSociedad.nodes, sociedadId, nombre);
 
     // En mobile, arrastrar con un dedo es el mismo gesto que hace scroll de
     // página: si el grafo lo capta para paneo, queda atrapado el toque entre
@@ -128,77 +46,8 @@ export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: 
       userPanningEnabled: !esMobile,
       autoungrabify: esMobile,
       autounselectify: true,
-      style: [
-        {
-          selector: "node",
-          style: {
-            "background-color": (n: cytoscape.NodeSingular) =>
-              n.data("escribano")
-                ? COLORES.escribano
-                : n.data("sinActos")
-                  ? GRIS_SIN_ACTOS
-                  : (COLORES[n.data("tipo") as string] ?? "#999"),
-            // +10% de área clickeable/arrastrable respecto del tamaño visual
-            // original (26px / 46px), para que cueste menos "fallarle" al
-            // nodo y terminar arrastrando el fondo (todo el grafo) en vez de
-            // moverlo a él.
-            width: (n: cytoscape.NodeSingular) => (n.data("central") ? 46 : 26) * 1.1,
-            height: (n: cytoscape.NodeSingular) => (n.data("central") ? 46 : 26) * 1.1,
-            label: "data(label)",
-            "font-size": 11,
-            "font-family": "Arial, Helvetica, sans-serif",
-            color: "#191d20",
-            "text-valign": "bottom",
-            "text-margin-y": 6,
-            "text-wrap": "wrap",
-            "text-max-width": "140",
-            // El texto también cuenta como parte "agarrable" del nodo (si
-            // no, clickear el nombre debajo del nodo cae al fondo y termina
-            // arrastrando el grafo entero).
-            "text-events": "yes",
-            // Por encima de aristas y de las etiquetas de otros nodos, para
-            // que siempre gane el click el nodo y no lo que esté detrás.
-            "z-index": 10,
-          },
-        },
-        {
-          selector: "edge",
-          style: {
-            width: 1.5,
-            "line-color": "#d8c6ca",
-            "curve-style": "bezier",
-            // Más separación entre aristas paralelas (ej: una persona que es
-            // socia Y presidenta de la misma sociedad) para que la línea
-            // sólida y la punteada no se solapen y se puedan distinguir.
-            "control-point-step-size": 60,
-            "line-style": (e: cytoscape.EdgeSingular) => (e.data("socio") ? "solid" : "dashed"),
-            // Arista dirigida: la flecha apunta de quien tiene el rol (origen)
-            // hacia la sociedad donde lo tiene (destino).
-            "target-arrow-shape": "triangle",
-            "target-arrow-color": "#d8c6ca",
-            "arrow-scale": 0.9,
-            "z-index": 0,
-          },
-        },
-        // Sin overlay de "toque" al hacer click/tap sobre nodos o aristas.
-        {
-          selector: ":active",
-          style: {
-            "overlay-opacity": 0,
-          },
-        },
-      ],
-      layout: {
-        name: "cose",
-        animate: false,
-        padding: 40,
-        // idealEdgeLength fija la longitud de "reposo" de cada arista; el
-        // default de Cytoscape es 32px. Ver la respuesta en el chat sobre
-        // nodeDimensionsIncludeLabels y gravity para otros parámetros que
-        // también afectan qué tan cerca quedan los nodos del central.
-        idealEdgeLength: 32 * 2,
-        nodeRepulsion: 200048
-      },
+      style: ESTILO_GRAFO_FICHA,
+      layout: LAYOUT_GRAFO_FICHA,
     });
     cyRef.current = cy;
     const contenedorEl = contenedor.current;
@@ -366,9 +215,9 @@ export function GrafoSociedad({ sociedadId, nombre }: { sociedadId: Id; nombre: 
         </p>
       )}
       <div className="mt-4 flex flex-wrap gap-5 text-sm text-carbon/70">
-        <Leyenda color={COLORES.sociedad} texto="Sociedad" />
-        <Leyenda color={COLORES.persona} texto="Persona física" />
-        <Leyenda color={COLORES.escribano} texto="Escribano" />
+        <Leyenda color={COLORES_GRAFO.sociedad} texto="Sociedad" />
+        <Leyenda color={COLORES_GRAFO.persona} texto="Persona física" />
+        <Leyenda color={COLORES_GRAFO.escribano} texto="Escribano" />
         <Leyenda color={GRIS_SIN_ACTOS} texto="Sociedad sin actos propios (mencionada como socia)" />
       </div>
       <div className="mt-2 flex flex-wrap gap-5 text-sm text-carbon/70">

@@ -1,10 +1,13 @@
+import { Worker } from "node:worker_threads";
 import { pool } from "./auth.js";
-import { calcularMetricasRed, type MetricasGlobales } from "./redMetricas.js";
+import type { MetricasGlobales } from "./redMetricas.js";
+import type { ResultadoHilo } from "./redMetricasWorker.js";
 
 // Carga de la red desde la base, cálculo de métricas y guardado. El cálculo
-// en sí está en redMetricas.ts. Corre de noche por cron (server.ts) y a
-// demanda desde el panel de admin. Tarda ~0,5 s en una Mac con la red real
-// (~55 mil nodos); en la VM, unos pocos segundos.
+// en sí está en redMetricas.ts y corre en un hilo aparte (calcularEnHilo).
+// Corre de noche por cron (server.ts), a demanda desde el panel de admin y
+// al ocultar/desocultar. Tarda ~0,6 s en una Mac con la red real (~55 mil
+// nodos); en la VM de producción, cargada, hasta ~3 minutos.
 
 // Una arista por par (persona, sociedad) o (sociedad socia, sociedad), sin
 // escribanos ni socios jurídicos sin resolver, y solo entre entidades visibles.
@@ -63,36 +66,68 @@ export function recalcularMetricasRedEnSegundoPlano(motivo: string): void {
   );
 }
 
+// El cálculo corre en un hilo aparte (worker_threads), NUNCA en el hilo
+// principal: en la VM de producción (1 OCPU compartida con el job diario)
+// tardó 171 s el 13/12/2026 contra 0,6 s en una Mac, y como la mayor parte
+// es código síncrono, el servidor dejó de responder todo ese tiempo -- el
+// healthcheck falló, Caddy devolvió 502 y el deploy se cayó por timeout.
+// En un hilo aparte el servidor sigue atendiendo mientras se calcula.
+//
+// En producción (node dist/server.js) el hilo carga redMetricasWorker.js
+// directo. En desarrollo (tsx watch src/server.ts) el archivo es .ts y el
+// hilo necesita el loader de tsx para resolver sus imports "./x.js" a
+// "./x.ts": pasarlo por execArgv ("--import tsx") NO alcanza en Node 22 (el
+// hilo arranca con el stripping de tipos nativo y falla con
+// ERR_MODULE_NOT_FOUND), así que el propio hilo registra tsx antes de
+// importar el archivo.
+function crearHilo(aristas: Array<[string, string]>): Worker {
+  if (!import.meta.url.endsWith(".ts")) {
+    return new Worker(new URL("./redMetricasWorker.js", import.meta.url), { workerData: aristas });
+  }
+  const archivo = new URL("./redMetricasWorker.ts", import.meta.url).href;
+  const arranque = `import("tsx/esm/api").then(({ register }) => { register(); return import(${JSON.stringify(archivo)}); });`;
+  return new Worker(arranque, { eval: true, workerData: aristas });
+}
+
+function calcularEnHilo(aristas: Array<[string, string]>): Promise<ResultadoHilo> {
+  return new Promise((resolve, reject) => {
+    const hilo = crearHilo(aristas);
+    let terminado = false;
+    hilo.once("message", (m: { ok: true; resultado: ResultadoHilo } | { ok: false; error: string }) => {
+      terminado = true;
+      if (m.ok) resolve(m.resultado);
+      else reject(new Error(`[red] el cálculo falló en el hilo: ${m.error}`));
+      void hilo.terminate();
+    });
+    hilo.once("error", (err) => {
+      terminado = true;
+      reject(err);
+    });
+    hilo.once("exit", (codigo) => {
+      if (!terminado) reject(new Error(`[red] el hilo del cálculo terminó sin resultado (código ${codigo}).`));
+    });
+  });
+}
+
 async function recalcular(): Promise<RecalculoRed> {
   const t0 = performance.now();
   const { rows } = await pool().query<{ a: string; b: string }>(SQL_ARISTAS);
-  const resultado = await calcularMetricasRed(rows.map((r) => [r.a, r.b]));
+  const resultado = await calcularEnHilo(rows.map((r) => [r.a, r.b]));
   const duracionMs = Math.round(performance.now() - t0);
 
   const cliente = await pool().connect();
   try {
     await cliente.query("BEGIN");
     await cliente.query("DELETE FROM red_metricas_nodo");
-    const nodos = resultado.nodos;
+    // Columnas ya escritas como literales de arreglo por el hilo (ver
+    // redMetricasWorker.ts): mismo orden que la lista de columnas.
     await cliente.query(
       `INSERT INTO red_metricas_nodo
          (tipo, entidad_id, grado, componente, tamano_componente, pagerank, intermediacion, kcore, comunidad,
           percentil_grado, percentil_intermediacion)
        SELECT * FROM unnest($1::text[], $2::bigint[], $3::int[], $4::int[], $5::int[],
                             $6::float8[], $7::float8[], $8::int[], $9::int[], $10::float8[], $11::float8[])`,
-      [
-        nodos.map((x) => x.tipo),
-        nodos.map((x) => x.entidadId),
-        nodos.map((x) => x.grado),
-        nodos.map((x) => x.componente),
-        nodos.map((x) => x.tamanoComponente),
-        nodos.map((x) => x.pagerank),
-        nodos.map((x) => x.intermediacion),
-        nodos.map((x) => x.kcore),
-        nodos.map((x) => x.comunidad),
-        nodos.map((x) => x.percentilGrado),
-        nodos.map((x) => x.percentilIntermediacion),
-      ],
+      resultado.columnas,
     );
     const { rows: g } = await cliente.query<{ calculado_el: Date }>(
       `INSERT INTO red_metricas_globales (datos, duracion_ms) VALUES ($1, $2) RETURNING calculado_el`,
@@ -102,7 +137,7 @@ async function recalcular(): Promise<RecalculoRed> {
     console.log(
       `[red] métricas recalculadas: ${resultado.globales.nodos} nodos, ` +
         `${resultado.globales.aristas} aristas, ${duracionMs} ms`,
-      resultado.duracionMs,
+      resultado.etapasMs,
     );
     return {
       calculadoEl: g[0].calculado_el.toISOString(),

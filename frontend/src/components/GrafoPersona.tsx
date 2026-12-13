@@ -3,30 +3,18 @@ import cytoscape from "cytoscape";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { trackEvent } from "../lib/analytics";
+import {
+  COLORES_GRAFO,
+  ESTILO_GRAFO_FICHA,
+  GRIS_SIN_ACTOS,
+  LAYOUT_GRAFO_FICHA,
+  elementosGrafoPersona,
+} from "../lib/grafoFicha";
 import { GRAFO_PERSONA, type DataGrafoPersona, type Id } from "../lib/queries";
 import { ajustarSiGrafoChico } from "./grafoVista";
 
-const COLORES: Record<string, string> = {
-  sociedad: "#691824",
-  persona: "#191d20",
-};
-const GRIS_SIN_ACTOS = "#c9c9c9";
-
 const FACTOR_ZOOM = 1.2;
 
-function idNodo(tipo: string | null, id: Id | null): string {
-  return `${tipo ?? "x"}-${id ?? "0"}`;
-}
-
-function esSocio(relacion: string | null): boolean {
-  return /soci[oa]|accionista/i.test(relacion ?? "");
-}
-
-// Grafo de 1 solo salto: en vw_grafo_aristas el origen siempre es esta misma
-// persona (grafo_de_persona filtra por eso) y el destino siempre una
-// sociedad, así que acá los roles describen "qué es esta persona EN esa
-// sociedad" — se cuelgan del nodo destino, al revés que en GrafoSociedad
-// (donde el origen varía y el destino es siempre la sociedad central).
 export function GrafoPersona({ personaId, nombre }: { personaId: Id; nombre: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
@@ -36,98 +24,17 @@ export function GrafoPersona({ personaId, nombre }: { personaId: Id; nombre: str
   useEffect(() => {
     if (!contenedor.current || !data) return;
 
-    const aristas = data.grafoDePersona.nodes;
-    const central = idNodo("persona", personaId);
-
-    const rolesPorSociedad = new Map<string, Set<string>>();
-    for (const a of aristas) {
-      if (!a.relacion) continue;
-      const clave = idNodo(a.destinoTipo, a.destinoId);
-      if (!rolesPorSociedad.has(clave)) rolesPorSociedad.set(clave, new Set());
-      rolesPorSociedad.get(clave)!.add(a.relacion);
-    }
-
-    const nodos = new Map<string, cytoscape.ElementDefinition>();
-    nodos.set(central, {
-      data: { id: central, label: nombre, tipo: "persona", central: true },
-    });
-    for (const a of aristas) {
-      const clave = idNodo(a.destinoTipo, a.destinoId);
-      if (nodos.has(clave)) continue;
-      const roles = [...(rolesPorSociedad.get(clave) ?? [])];
-      const label = roles.length > 0
-        ? `${a.destinoNombre ?? "(sin nombre)"}\n(${roles.join(", ")})`
-        : (a.destinoNombre ?? "(sin nombre)");
-      nodos.set(clave, {
-        data: { id: clave, label, tipo: a.destinoTipo ?? "x", central: false, sinActos: a.destinoSinActos ?? false },
-      });
-    }
-
-    const elementos: cytoscape.ElementDefinition[] = [
-      ...nodos.values(),
-      ...aristas.map((a, i) => ({
-        data: {
-          id: `e${i}`,
-          source: central,
-          target: idNodo(a.destinoTipo, a.destinoId),
-          socio: esSocio(a.relacion),
-        },
-      })),
-    ];
+    // Nodos, aristas, estilos y layout: lib/grafoFicha.ts (compartido con
+    // la imagen del grafo en el PDF descargable).
+    const elementos = elementosGrafoPersona(data.grafoDePersona.nodes, personaId, nombre);
 
     const cy = cytoscape({
       container: contenedor.current,
       elements: elementos,
       userZoomingEnabled: false,
       autounselectify: true,
-      style: [
-        {
-          selector: "node",
-          style: {
-            "background-color": (n: cytoscape.NodeSingular) =>
-              n.data("sinActos") ? GRIS_SIN_ACTOS : (COLORES[n.data("tipo") as string] ?? "#999"),
-            width: (n: cytoscape.NodeSingular) => (n.data("central") ? 46 : 26) * 1.1,
-            height: (n: cytoscape.NodeSingular) => (n.data("central") ? 46 : 26) * 1.1,
-            label: "data(label)",
-            "font-size": 11,
-            "font-family": "Arial, Helvetica, sans-serif",
-            color: "#191d20",
-            "text-valign": "bottom",
-            "text-margin-y": 6,
-            "text-wrap": "wrap",
-            "text-max-width": "140",
-            "text-events": "yes",
-            "z-index": 10,
-          },
-        },
-        {
-          selector: "edge",
-          style: {
-            width: 1.5,
-            "line-color": "#d8c6ca",
-            "curve-style": "bezier",
-            "control-point-step-size": 60,
-            "line-style": (e: cytoscape.EdgeSingular) => (e.data("socio") ? "solid" : "dashed"),
-            "target-arrow-shape": "triangle",
-            "target-arrow-color": "#d8c6ca",
-            "arrow-scale": 0.9,
-            "z-index": 0,
-          },
-        },
-        {
-          selector: ":active",
-          style: {
-            "overlay-opacity": 0,
-          },
-        },
-      ],
-      layout: {
-        name: "cose",
-        animate: false,
-        padding: 40,
-        idealEdgeLength: 32 * 2,
-        nodeRepulsion: 200048,
-      },
+      style: ESTILO_GRAFO_FICHA,
+      layout: LAYOUT_GRAFO_FICHA,
     });
     cyRef.current = cy;
     const contenedorEl = contenedor.current;
@@ -272,8 +179,8 @@ export function GrafoPersona({ personaId, nombre }: { personaId: Id; nombre: str
         </p>
       )}
       <div className="mt-4 flex flex-wrap gap-5 text-sm text-carbon/70">
-        <Leyenda color={COLORES.persona} texto="Persona física" />
-        <Leyenda color={COLORES.sociedad} texto="Sociedad" />
+        <Leyenda color={COLORES_GRAFO.persona} texto="Persona física" />
+        <Leyenda color={COLORES_GRAFO.sociedad} texto="Sociedad" />
         <Leyenda color={GRIS_SIN_ACTOS} texto="Sociedad sin actos propios (mencionada como socia)" />
       </div>
       <div className="mt-2 flex flex-wrap gap-5 text-sm text-carbon/70">
