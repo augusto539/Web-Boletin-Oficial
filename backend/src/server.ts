@@ -8,6 +8,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import rateLimit from "express-rate-limit";
 import cron from "node-cron";
 import { sincronizarMailsProgramados } from "./mailsProgramados.js";
+import { calcularMetricasRedSiFaltan, recalcularMetricasRed } from "./redMetricasDb.js";
 import pluralize from "pluralize";
 import { postgraphile } from "postgraphile";
 import { adminRouter } from "./admin.js";
@@ -239,6 +240,14 @@ cron.schedule("*/10 * * * *", () => {
   sincronizarMailsProgramados().catch((err) =>
     console.error("[mails programados] error en la sincronización:", err),
   );
+});
+
+// Métricas de red (teoría de grafos) para el panel de admin. 04:15 UTC,
+// después del recálculo de informes: la red ya tiene los boletines del día
+// anterior. Al arrancar solo se calculan si nunca se calcularon.
+calcularMetricasRedSiFaltan().catch((err) => console.error("[red] error en el cálculo inicial:", err));
+cron.schedule("15 4 * * *", () => {
+  recalcularMetricasRed().catch((err) => console.error("[red] error en el recálculo diario:", err));
 });
 
 const port = Number(process.env.PORT ?? 5000);

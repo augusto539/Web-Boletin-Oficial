@@ -6,6 +6,7 @@ import { pool } from "./auth.js";
 import { recalcularInformes } from "./informes.js";
 import { cancelarMailProgramado, enviarMailPersonalizado } from "./mail.js";
 import { sincronizarMailsProgramados } from "./mailsProgramados.js";
+import { obtenerMetricasRedAdmin, recalcularMetricasRed } from "./redMetricasDb.js";
 import { procesarNotificaciones } from "./notificaciones.js";
 
 // Todas las rutas de acá abajo ya pasaron por requireAdmin() (ver server.ts),
@@ -20,6 +21,23 @@ adminRouter.post(
   asyncHandler(async (_req: Request, res: Response) => {
     const resultado = await recalcularInformes();
     return res.json(resultado);
+  }),
+);
+
+// Métricas de teoría de grafos de la red societaria (ver redMetricas.ts).
+// Se recalculan de noche; el botón del panel permite forzarlo.
+adminRouter.get(
+  "/red",
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.json(await obtenerMetricasRedAdmin());
+  }),
+);
+
+adminRouter.post(
+  "/red/recalcular",
+  asyncHandler(async (_req: Request, res: Response) => {
+    const r = await recalcularMetricasRed();
+    return res.json(r);
   }),
 );
 

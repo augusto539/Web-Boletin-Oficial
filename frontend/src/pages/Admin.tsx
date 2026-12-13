@@ -8,7 +8,11 @@ import {
   alternarOcultaSociedad,
   cancelarMailProgramadoAdmin,
   enviarMailPersonalizadoAdmin,
+  type FilaRankingRed,
   type MailProgramado,
+  type MetricasRedAdmin,
+  obtenerMetricasRedAdmin,
+  recalcularMetricasRedAdmin,
   obtenerMailsProgramadosAdmin,
   programarMailAdmin,
   lanzarJobDiarioAdmin,
@@ -145,6 +149,241 @@ function CategoriaEstadisticas({
   );
 }
 
+// ── Red societaria (métricas de teoría de grafos) ────────────────────────
+// Cifras calculadas de noche por el backend (ver backend/src/redMetricas.ts).
+// La red: personas y sociedades unidas por vínculos de socio/autoridad, sin
+// escribanos ni socios jurídicos sin resolver, solo entidades visibles.
+
+const ORDEN_GRADOS = ["1", "2", "3-4", "5-9", "10+"];
+
+function RankingRed({
+  titulo,
+  explicacion,
+  filas,
+  ruta,
+  formato,
+}: {
+  titulo: string;
+  explicacion: string;
+  filas: FilaRankingRed[] | undefined;
+  ruta: "persona" | "sociedad";
+  formato: (v: number) => string;
+}) {
+  return (
+    <div className="rounded-3xl bg-white p-7">
+      <p className="font-bold">{titulo}</p>
+      <p className="mt-1 text-xs text-carbon/50">{explicacion}</p>
+      <ol className="mt-4 space-y-2 text-sm">
+        {(filas ?? []).map((f, i) => (
+          <li key={f.id} className="flex items-baseline gap-3">
+            <span className="w-5 shrink-0 text-right text-carbon/40">{i + 1}</span>
+            <Link
+              to={`/${ruta}/${f.id}`}
+              className="min-w-0 flex-1 truncate hover:text-vino hover:underline"
+              title={f.nombre}
+            >
+              {f.nombre}
+            </Link>
+            <span className="shrink-0 font-bold text-vino">{formato(f.valor)}</span>
+          </li>
+        ))}
+        {filas && filas.length === 0 && <li className="text-carbon/50">Sin datos.</li>}
+      </ol>
+    </div>
+  );
+}
+
+function SeccionRed() {
+  const [red, setRed] = useState<MetricasRedAdmin | null>(null);
+  const [error, setError] = useState(false);
+  const [recalculando, setRecalculando] = useState(false);
+
+  function cargar() {
+    obtenerMetricasRedAdmin()
+      .then((r) => {
+        setRed(r);
+        setError(false);
+      })
+      .catch(() => setError(true));
+  }
+  useEffect(cargar, []);
+
+  function recalcular() {
+    setRecalculando(true);
+    recalcularMetricasRedAdmin()
+      .then(cargar)
+      .catch(() => setError(true))
+      .finally(() => setRecalculando(false));
+  }
+
+  const g = red?.globales ?? null;
+  const num = (n: number | undefined) => (n === undefined ? "…" : n.toLocaleString("es-AR"));
+  const dec = (n: number | undefined, d = 1) =>
+    n === undefined ? "…" : n.toLocaleString("es-AR", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pct = (n: number | undefined) =>
+    n === undefined ? "…" : `${(n * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`;
+  // PageRank como "veces el promedio": el promedio es 1/nodos.
+  const vecesPromedio = (v: number) => (g ? `${dec(v * g.nodos)}×` : "…");
+  const fmtIntermediacion = (v: number) =>
+    `${(v * 100).toLocaleString("es-AR", { maximumFractionDigits: 3, minimumFractionDigits: 3 })} %`;
+
+  const maxDist = g ? Math.max(...Object.values(g.distribucionGradoPersonas)) : 1;
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-carbon/50">
+          Red societaria
+        </h2>
+        <div className="flex items-center gap-3 text-xs text-carbon/50">
+          {red?.calculadoEl && (
+            <span>
+              Calculado el{" "}
+              {new Date(red.calculadoEl).toLocaleString("es-AR", {
+                timeZone: "America/Argentina/Mendoza",
+                dateStyle: "short",
+                timeStyle: "short",
+              })}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={recalcular}
+            disabled={recalculando}
+            className="cursor-pointer rounded-full border border-vino px-3 py-1 font-bold text-vino transition-colors hover:bg-vino hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {recalculando ? "Recalculando…" : "Recalcular"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p className="mb-4 text-sm font-bold text-red-600">
+          No se pudieron cargar las métricas de la red.
+        </p>
+      )}
+      {red && !g && !error && (
+        <p className="mb-4 text-sm text-carbon/60">
+          Todavía no se calcularon. Apretá “Recalcular”.
+        </p>
+      )}
+
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <TarjetaEstadistica etiqueta="Personas en la red" valor={num(g?.personas)} />
+        <TarjetaEstadistica etiqueta="Sociedades en la red" valor={num(g?.sociedades)} />
+        <TarjetaEstadistica etiqueta="Vínculos únicos" valor={num(g?.aristas)} />
+        <TarjetaEstadistica etiqueta="Islas (componentes)" valor={num(g?.componentes)} />
+        <TarjetaEstadistica
+          etiqueta="Isla gigante"
+          valor={g ? `${num(g.islaGigante.nodos)} (${pct(g.islaGigante.porcentaje)})` : "…"}
+          tamanioValor="text-2xl"
+        />
+        <TarjetaEstadistica
+          etiqueta="Distancia promedio en la isla gigante"
+          valor={g ? `${dec(g.distanciaPromedio)} saltos` : "…"}
+          tamanioValor="text-2xl"
+        />
+        <TarjetaEstadistica
+          etiqueta="Diámetro de la isla gigante"
+          valor={g ? `${num(g.diametro)} saltos` : "…"}
+          tamanioValor="text-2xl"
+        />
+        <TarjetaEstadistica
+          etiqueta="Personas en 2 o más sociedades"
+          valor={num(g?.personasEnVariasSociedades)}
+        />
+        <TarjetaEstadistica
+          etiqueta="Comunidades en la isla gigante"
+          valor={num(g?.comunidadesEnIslaGigante)}
+        />
+        <TarjetaEstadistica etiqueta="Núcleo k máximo" valor={num(g?.kcoreMaximo)} />
+      </div>
+
+      {g && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div className="rounded-3xl bg-white p-7">
+            <p className="font-bold">¿En cuántas sociedades participa cada persona?</p>
+            <div className="mt-4 space-y-2 text-sm">
+              {ORDEN_GRADOS.filter((k) => g.distribucionGradoPersonas[k] !== undefined).map((k) => {
+                const v = g.distribucionGradoPersonas[k];
+                return (
+                  <div key={k} className="flex items-center gap-3">
+                    <span className="w-10 shrink-0 text-right text-carbon/60">{k}</span>
+                    <div className="h-4 flex-1 rounded-full bg-humo">
+                      <div
+                        className="h-4 rounded-full bg-vino"
+                        style={{ width: `${Math.max(1, (v / maxDist) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="w-28 shrink-0 text-right font-bold">
+                      {num(v)} <span className="font-normal text-carbon/50">({pct(v / g.personas)})</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="rounded-3xl bg-white p-7">
+            <p className="font-bold">Las islas más grandes</p>
+            <p className="mt-1 text-xs text-carbon/50">
+              Cantidad de personas y sociedades conectadas entre sí, sin vínculo con el resto.
+            </p>
+            <p className="mt-4 text-sm">
+              {g.componentesMayores.map((t) => num(t)).join(" · ")}
+            </p>
+            <p className="mt-4 text-xs text-carbon/50">
+              La red no incluye escribanos (intervienen en cientos de sociedades sin
+              tener relación con ellas) ni socios jurídicos sin resolver, y solo
+              cuenta entidades visibles. Un “salto” es pasar de una persona a una
+              sociedad o viceversa.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {g && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+          <RankingRed
+            titulo="Personas en más sociedades"
+            explicacion="Grado: cantidad de sociedades distintas en las que la persona es o fue socia o autoridad."
+            filas={red?.rankings.personasPorGrado}
+            ruta="persona"
+            formato={(v) => num(v)}
+          />
+          <RankingRed
+            titulo="Personas puente"
+            explicacion="Intermediación: porcentaje de los caminos más cortos de la red que pasan por la persona. Conecta grupos que de otro modo no se tocarían."
+            filas={red?.rankings.personasPorIntermediacion}
+            ruta="persona"
+            formato={fmtIntermediacion}
+          />
+          <RankingRed
+            titulo="Sociedades con más vínculos"
+            explicacion="Grado: cantidad de personas y sociedades distintas vinculadas."
+            filas={red?.rankings.sociedadesPorGrado}
+            ruta="sociedad"
+            formato={(v) => num(v)}
+          />
+          <RankingRed
+            titulo="Sociedades puente"
+            explicacion="Intermediación: porcentaje de los caminos más cortos de la red que pasan por la sociedad."
+            filas={red?.rankings.sociedadesPorIntermediacion}
+            ruta="sociedad"
+            formato={fmtIntermediacion}
+          />
+          <RankingRed
+            titulo="Sociedades más centrales (PageRank)"
+            explicacion="Importancia según con quién está conectada, en veces el promedio de la red."
+            filas={red?.rankings.sociedadesPorPagerank}
+            ruta="sociedad"
+            formato={vecesPromedio}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function TabEstadisticas() {
   const [est, setEst] = useState<EstadisticasAdmin | null>(null);
   const [gasto, setGasto] = useState<GastoAnthropic | null>(null);
@@ -195,6 +434,8 @@ function TabEstadisticas() {
           valor={fmt(est?.baseDeDatos.emailsEnBase)}
         />
       </CategoriaEstadisticas>
+
+      <SeccionRed />
 
       <CategoriaEstadisticas titulo="Últimos datos cargados">
         <TarjetaEstadistica

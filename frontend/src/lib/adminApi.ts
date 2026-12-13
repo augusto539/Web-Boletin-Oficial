@@ -339,3 +339,56 @@ export function obtenerMailsProgramadosAdmin(): Promise<{ mails: MailProgramado[
 export function cancelarMailProgramadoAdmin(id: string): Promise<{ ok: boolean }> {
   return pedirConMensaje(`/api/admin/mail/programados/${id}`, { method: "DELETE" });
 }
+
+// ── Métricas de red (teoría de grafos) ────────────────────────────────────
+
+export interface MetricasRedGlobales {
+  nodos: number;
+  personas: number;
+  sociedades: number;
+  aristas: number;
+  gradoPromedio: number;
+  componentes: number;
+  islaGigante: { nodos: number; personas: number; sociedades: number; porcentaje: number };
+  componentesMayores: number[];
+  distribucionComponentes: Record<string, number>;
+  diametro: number;
+  distanciaPromedio: number;
+  distribucionGradoPersonas: Record<string, number>;
+  personasEnVariasSociedades: number;
+  comunidades: number;
+  comunidadesEnIslaGigante: number;
+  modularidad: number;
+  kcoreMaximo: number;
+}
+
+export interface FilaRankingRed {
+  id: string;
+  nombre: string;
+  valor: number;
+  tamanoComponente: number;
+}
+
+export interface MetricasRedAdmin {
+  calculadoEl: string | null;
+  duracionMs: number | null;
+  globales: MetricasRedGlobales | null;
+  rankings: Partial<
+    Record<
+      | "personasPorGrado"
+      | "personasPorIntermediacion"
+      | "sociedadesPorGrado"
+      | "sociedadesPorIntermediacion"
+      | "sociedadesPorPagerank",
+      FilaRankingRed[]
+    >
+  >;
+}
+
+export function obtenerMetricasRedAdmin(): Promise<MetricasRedAdmin> {
+  return get("/api/admin/red");
+}
+
+export function recalcularMetricasRedAdmin(): Promise<unknown> {
+  return post("/api/admin/red/recalcular");
+}
