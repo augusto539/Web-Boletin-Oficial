@@ -4,7 +4,8 @@ import { type Request, type Response, Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
 import { recalcularInformes } from "./informes.js";
-import { enviarMailPersonalizado } from "./mail.js";
+import { cancelarMailProgramado, enviarMailPersonalizado } from "./mail.js";
+import { sincronizarMailsProgramados } from "./mailsProgramados.js";
 import { procesarNotificaciones } from "./notificaciones.js";
 
 // Todas las rutas de acá abajo ya pasaron por requireAdmin() (ver server.ts),
@@ -781,6 +782,105 @@ adminRouter.post(
     if (!resultado.ok) {
       return res.status(502).json({ error: resultado.error ?? "Resend rechazó el envío." });
     }
+    return res.json({ ok: true });
+  }),
+);
+
+// Programación de mails: el envío lo hace Resend a la hora indicada (ver
+// mailsProgramados.ts). Resend limita qué tan adelante se puede programar; si
+// rechaza la fecha, el motivo vuelve tal cual en la respuesta.
+const MAX_DIAS_PROGRAMADO = 30;
+
+adminRouter.post(
+  "/mail/programar",
+  asyncHandler(async (req: Request, res: Response) => {
+    const { destinatario, asunto, cuerpo, enviarEl } = req.body ?? {};
+
+    if (typeof destinatario !== "string" || !REGEX_EMAIL.test(destinatario.trim())) {
+      return res.status(400).json({ error: "Destinatario inválido." });
+    }
+    if (typeof asunto !== "string" || !asunto.trim()) {
+      return res.status(400).json({ error: "Falta el asunto." });
+    }
+    if (typeof cuerpo !== "string" || !cuerpo.trim()) {
+      return res.status(400).json({ error: "Falta el cuerpo del mail." });
+    }
+    const fecha = typeof enviarEl === "string" ? new Date(enviarEl) : null;
+    if (!fecha || Number.isNaN(fecha.getTime())) {
+      return res.status(400).json({ error: "Fecha de envío inválida." });
+    }
+    const ahora = Date.now();
+    if (fecha.getTime() < ahora + 60_000) {
+      return res.status(400).json({ error: "La fecha de envío tiene que ser futura." });
+    }
+    if (fecha.getTime() > ahora + MAX_DIAS_PROGRAMADO * 24 * 3600_000) {
+      return res
+        .status(400)
+        .json({ error: `Solo se puede programar hasta ${MAX_DIAS_PROGRAMADO} días hacia adelante.` });
+    }
+
+    const resultado = await enviarMailPersonalizado(destinatario.trim(), asunto.trim(), cuerpo, fecha);
+    if (!resultado.ok || !resultado.id) {
+      return res.status(502).json({ error: resultado.error ?? "Resend rechazó la programación." });
+    }
+
+    try {
+      const { rows } = await pool().query<{ id: string }>(
+        `INSERT INTO mails_programados (destinatario, asunto, cuerpo, enviar_el, resend_id, creado_por)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [destinatario.trim(), asunto.trim(), cuerpo, fecha, resultado.id, req.usuario?.id ?? null],
+      );
+      return res.json({ ok: true, id: rows[0].id });
+    } catch (err) {
+      // Resend ya lo tiene programado pero no quedó registro acá: se cancela
+      // para que no salga un mail que el panel no puede mostrar ni cancelar.
+      console.error("Error guardando el mail programado, se cancela en Resend:", err);
+      await cancelarMailProgramado(resultado.id);
+      return res.status(500).json({ error: "No se pudo guardar el mail programado." });
+    }
+  }),
+);
+
+adminRouter.get(
+  "/mail/programados",
+  asyncHandler(async (_req: Request, res: Response) => {
+    // Primero se reconcilia el estado, así la lista nunca muestra como
+    // "programado" algo que ya salió o falló.
+    await sincronizarMailsProgramados().catch((err) =>
+      console.error("[mails programados] error al sincronizar:", err),
+    );
+    const { rows } = await pool().query(
+      `SELECT id, destinatario, asunto, enviar_el AS "enviarEl", estado, detalle
+         FROM mails_programados
+        ORDER BY (estado = 'programado') DESC, enviar_el DESC
+        LIMIT 50`,
+    );
+    return res.json({ mails: rows });
+  }),
+);
+
+adminRouter.delete(
+  "/mail/programados/:id",
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "ID inválido." });
+    const { rows } = await pool().query<{ estado: string; resend_id: string | null }>(
+      "SELECT estado, resend_id FROM mails_programados WHERE id = $1",
+      [req.params.id],
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "No existe ese mail." });
+    if (rows[0].estado !== "programado") {
+      return res.status(409).json({ error: `Ya no se puede cancelar (estado: ${rows[0].estado}).` });
+    }
+    if (rows[0].resend_id) {
+      const r = await cancelarMailProgramado(rows[0].resend_id);
+      if (!r.ok) {
+        return res.status(502).json({ error: r.error ?? "Resend no pudo cancelarlo (¿ya salió?)." });
+      }
+    }
+    await pool().query(
+      "UPDATE mails_programados SET estado = 'cancelado', actualizado_el = now() WHERE id = $1",
+      [req.params.id],
+    );
     return res.json({ ok: true });
   }),
 );

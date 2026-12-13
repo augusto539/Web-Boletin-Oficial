@@ -19,7 +19,8 @@ const CARBON = "#191d20";
 const HUMO = "#efefef";
 
 // Los clientes de mail ignoran hojas de estilo externas, así que todo va con
-// estilos inline. Layout compartido entre las dos plantillas.
+// estilos inline. Layout compartido entre todas las plantillas. La tarjeta
+// ocupa el 80% del ancho (10% de fondo gris a cada lado).
 function layout(contenidoHtml: string): string {
   return `<!doctype html>
 <html>
@@ -27,7 +28,7 @@ function layout(contenidoHtml: string): string {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:24px;overflow:hidden;">
+          <table role="presentation" width="80%" cellpadding="0" cellspacing="0" style="width:80%;min-width:280px;background:#ffffff;border-radius:24px;overflow:hidden;">
             <tr>
               <td style="background:${VINO};padding:24px 32px;">
                 <img src="${sitioUrl()}/brand/horizontal-blanco.svg" alt="INGcome" height="28" style="display:block;border:0;" />
@@ -203,27 +204,105 @@ export async function enviarNotificacionActualizaciones(
 // "enviado" si Resend lo rechazó. Remitente fijo (no mailFrom()): este envío
 // puntual usa la casilla de privacidad, no la de no-responder del resto de
 // la app.
+//
+// Cada envío va con copia oculta (BCC) al mail del administrador, para tener
+// un registro de lo que se mandó a mano. El destinatario no la ve. Se puede
+// cambiar con MAIL_ADMIN_BCC (vacío = sin copia).
+const MAIL_ADMIN_BCC_DEFAULT = "augustoantonelli88@gmail.com";
+
+function mailAdminBcc(): string | undefined {
+  const v = process.env.MAIL_ADMIN_BCC ?? MAIL_ADMIN_BCC_DEFAULT;
+  return v.trim() || undefined;
+}
+
 export async function enviarMailPersonalizado(
   destinatario: string,
   asunto: string,
   cuerpo: string,
-): Promise<{ ok: boolean; error?: string }> {
+  // Si viene, Resend guarda el mail y lo manda a esa hora (no lo enviamos
+  // nosotros). `id` es el ID de Resend, necesario para cancelarlo después.
+  enviarEl?: Date,
+): Promise<{ ok: boolean; error?: string; id?: string }> {
   const cuerpoHtml = esc(cuerpo).replace(/\n/g, "<br>");
   const html = layout(`
     <p style="margin:0;line-height:1.6;color:#5a5f63;">${cuerpoHtml}</p>
   `);
   try {
-    const { error } = await resend().emails.send({
+    const { data, error } = await resend().emails.send({
       from: "INGcome <privacidad@ingcome.com.ar>",
       to: destinatario,
+      bcc: mailAdminBcc(),
       subject: asunto,
       html,
+      ...(enviarEl && { scheduledAt: enviarEl.toISOString() }),
     });
     if (error) throw error;
-    return { ok: true };
+    return { ok: true, id: data?.id };
   } catch (err) {
     console.error("Error enviando mail personalizado desde admin:", err);
     return { ok: false, error: err instanceof Error ? err.message : "Error desconocido" };
+  }
+}
+
+// Cancela un mail programado en Resend. Solo funciona mientras no haya salido.
+export async function cancelarMailProgramado(resendId: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await resend().emails.cancel(resendId);
+    if (error) throw error;
+    return { ok: true };
+  } catch (err) {
+    console.error("Error cancelando mail programado:", err);
+    return { ok: false, error: err instanceof Error ? err.message : "Error desconocido" };
+  }
+}
+
+// Último evento de un mail según Resend (scheduled, delivered, bounced...).
+// null si no se pudo consultar: quien llama lo trata como "sin novedades".
+export async function consultarEstadoMail(resendId: string): Promise<string | null> {
+  try {
+    const { data, error } = await resend().emails.get(resendId);
+    if (error) throw error;
+    return data?.last_event ?? null;
+  } catch (err) {
+    console.error("Error consultando el estado de un mail en Resend:", err);
+    return null;
+  }
+}
+
+// Aviso al administrador de que un mail programado no salió. Va al mismo
+// mail que recibe la copia oculta. Devuelve true solo si salió de verdad, para
+// que el sincronizador lo reintente si no.
+export async function avisarFalloMailProgramado(datos: {
+  id: string;
+  destinatario: string;
+  asunto: string;
+  enviarEl: Date;
+  detalle: string;
+}): Promise<boolean> {
+  const aviso = mailAdminBcc();
+  if (!aviso) return false;
+  const cuando = datos.enviarEl.toLocaleString("es-AR", { timeZone: "America/Argentina/Mendoza" });
+  const html = layout(`
+    <h1 style="margin:0 0 12px;font-size:22px;">Un mail programado no salió</h1>
+    <p style="margin:0 0 12px;line-height:1.5;color:#5a5f63;">
+      Para: <b>${esc(datos.destinatario)}</b><br>
+      Asunto: <b>${esc(datos.asunto)}</b><br>
+      Estaba programado para: ${esc(cuando)} (hora de Mendoza)
+    </p>
+    <p style="margin:0;line-height:1.5;color:#5a5f63;">Motivo: ${esc(datos.detalle)}</p>
+  `);
+  try {
+    const { error } = await resend().emails.send({
+      from: mailFrom(),
+      to: aviso,
+      subject: `Falló un mail programado (${datos.asunto})`,
+      html,
+    });
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.error("Error enviando el aviso de mail programado fallido:", err);
+    return false;
   }
 }
 

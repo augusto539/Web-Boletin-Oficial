@@ -297,3 +297,44 @@ export function enviarMailPersonalizadoAdmin(
 ): Promise<{ ok: boolean }> {
   return post("/api/admin/mail/enviar", { destinatario, asunto, cuerpo });
 }
+
+export interface MailProgramado {
+  id: string;
+  destinatario: string;
+  asunto: string;
+  enviarEl: string;
+  estado: "programado" | "enviado" | "cancelado" | "error";
+  detalle: string | null;
+}
+
+// A diferencia de post(), acá el motivo del rechazo importa (p. ej. Resend
+// rechazó la fecha), así que se devuelve el mensaje del backend.
+async function pedirConMensaje<T>(path: string, init: RequestInit): Promise<T> {
+  const res = await fetch(`${API}${path}`, { credentials: "include", ...init });
+  if (!res.ok) {
+    const cuerpo = await res.json().catch(() => null);
+    throw new Error(cuerpo?.error ?? `Error ${res.status} pidiendo ${path}`);
+  }
+  return res.json();
+}
+
+export function programarMailAdmin(
+  destinatario: string,
+  asunto: string,
+  cuerpo: string,
+  enviarEl: string,
+): Promise<{ ok: boolean; id: string }> {
+  return pedirConMensaje("/api/admin/mail/programar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ destinatario, asunto, cuerpo, enviarEl }),
+  });
+}
+
+export function obtenerMailsProgramadosAdmin(): Promise<{ mails: MailProgramado[] }> {
+  return get("/api/admin/mail/programados");
+}
+
+export function cancelarMailProgramadoAdmin(id: string): Promise<{ ok: boolean }> {
+  return pedirConMensaje(`/api/admin/mail/programados/${id}`, { method: "DELETE" });
+}

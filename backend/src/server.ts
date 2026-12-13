@@ -7,6 +7,7 @@ import { config } from "dotenv";
 import express, { type NextFunction, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import cron from "node-cron";
+import { sincronizarMailsProgramados } from "./mailsProgramados.js";
 import pluralize from "pluralize";
 import { postgraphile } from "postgraphile";
 import { adminRouter } from "./admin.js";
@@ -229,6 +230,14 @@ cron.schedule("0 4 * * *", () => {
 cron.schedule("30 16 * * *", () => {
   procesarNotificaciones().catch((err) =>
     console.error("[notificaciones] error en la corrida de respaldo:", err),
+  );
+});
+
+// Reconcilia los mails programados desde el panel de admin: pregunta a Resend
+// qué pasó con los que ya debieron salir y avisa por mail si alguno falló.
+cron.schedule("*/10 * * * *", () => {
+  sincronizarMailsProgramados().catch((err) =>
+    console.error("[mails programados] error en la sincronización:", err),
   );
 });
 

@@ -6,7 +6,11 @@ import {
   alternarAdminUsuario,
   alternarOcultaPersona,
   alternarOcultaSociedad,
+  cancelarMailProgramadoAdmin,
   enviarMailPersonalizadoAdmin,
+  type MailProgramado,
+  obtenerMailsProgramadosAdmin,
+  programarMailAdmin,
   lanzarJobDiarioAdmin,
   obtenerConfiguracionAdmin,
   obtenerEstadisticasAdmin,
@@ -409,6 +413,64 @@ function TabConfiguracion() {
   );
 }
 
+// Plantilla del aviso de baja de datos personales (habeas data). Devuelve el
+// asunto y el cuerpo en texto plano, listos para editar a mano antes de
+// enviar. Los IDs son los de las fichas ya dadas de baja: sirven para que la
+// persona verifique que la ficha ya no existe.
+const SITIO_PUBLICO = "https://ingcome.com.ar";
+
+function plantillaBajaDatos(datos: {
+  nombre: string;
+  nombreCompleto: string;
+  personaId: string;
+  sociedadIds: string;
+}): { asunto: string; cuerpo: string } {
+  const ids = (txt: string) =>
+    txt
+      .split(/[\s,;]+/)
+      .map((x) => x.trim())
+      .filter((x) => /^\d+$/.test(x));
+  const links = [
+    ...ids(datos.personaId).map((id) => `* ${SITIO_PUBLICO}/persona/${id}`),
+    ...ids(datos.sociedadIds).map((id) => `* ${SITIO_PUBLICO}/sociedad/${id}`),
+  ];
+  const nombre = datos.nombre.trim() || "[nombre]";
+  const completo = datos.nombreCompleto.trim() || "[nombre completo]";
+  const bloqueLinks = links.length
+    ? `Adjuntamos el link de la ficha de la persona física, de sociedad para que corrobore su supresión:\n\n${links.join("\n")}\n\n`
+    : "";
+  return {
+    asunto: "Baja de datos personales - INGcome",
+    cuerpo:
+      `Buenas tardes ${nombre}\n` +
+      `Conforme a su petición hemos suprimido la información acerca de “${completo}” eliminando su ficha de persona física, relaciones con sociedades y otras personas físicas.\n\n` +
+      bloqueLinks +
+      `Así mismo el día de la fecha se han enviado las peticiones de desindexación correspondientes.\n\n` +
+      `Atte. equipo de privacidad INGcome`,
+  };
+}
+
+// Los mails se programan en hora de Mendoza (UTC-3, sin horario de verano):
+// el input datetime-local no trae zona, así que se le agrega acá.
+function aIsoMendoza(valorLocal: string): string {
+  return new Date(`${valorLocal}:00-03:00`).toISOString();
+}
+
+function formatoMendoza(iso: string): string {
+  return new Date(iso).toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Mendoza",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+const ETIQUETA_ESTADO_MAIL: Record<MailProgramado["estado"], string> = {
+  programado: "Programado",
+  enviado: "Enviado",
+  cancelado: "Cancelado",
+  error: "Falló",
+};
+
 // Mail suelto a mano, sin ligar a ningún flujo automático de la app -- sale
 // siempre desde privacidad@ingcome.com.ar (ver enviarMailPersonalizado en
 // backend/src/mail.ts), con el cuerpo tipeado acá insertado dentro del
@@ -418,6 +480,12 @@ function TabEmail() {
   const [destinatario, setDestinatario] = useState("");
   const [asunto, setAsunto] = useState("");
   const [cuerpo, setCuerpo] = useState("");
+  const [bajaNombre, setBajaNombre] = useState("");
+  const [bajaCompleto, setBajaCompleto] = useState("");
+  const [bajaPersonaId, setBajaPersonaId] = useState("");
+  const [bajaSociedadIds, setBajaSociedadIds] = useState("");
+  const [enviarEl, setEnviarEl] = useState("");
+  const [programados, setProgramados] = useState<MailProgramado[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<{
     ok: boolean;
@@ -427,29 +495,81 @@ function TabEmail() {
   const formularioValido =
     destinatario.trim() && asunto.trim() && cuerpo.trim();
 
+  function cargarPlantillaBaja() {
+    const { asunto: a, cuerpo: c } = plantillaBajaDatos({
+      nombre: bajaNombre,
+      nombreCompleto: bajaCompleto,
+      personaId: bajaPersonaId,
+      sociedadIds: bajaSociedadIds,
+    });
+    setAsunto(a);
+    setCuerpo(c);
+    setResultado(null);
+  }
+
+  function cargarProgramados() {
+    obtenerMailsProgramadosAdmin()
+      .then((r) => setProgramados(r.mails))
+      .catch(() => {});
+  }
+
+  useEffect(cargarProgramados, []);
+
+  function limpiarFormulario() {
+    setDestinatario("");
+    setAsunto("");
+    setCuerpo("");
+    setEnviarEl("");
+  }
+
   function alEnviar(e: React.FormEvent) {
     e.preventDefault();
     if (!formularioValido || enviando) return;
     setEnviando(true);
     setResultado(null);
-    enviarMailPersonalizadoAdmin(destinatario.trim(), asunto.trim(), cuerpo)
+    const programar = enviarEl !== "";
+    const para = destinatario.trim();
+    const pedido = programar
+      ? programarMailAdmin(para, asunto.trim(), cuerpo, aIsoMendoza(enviarEl))
+      : enviarMailPersonalizadoAdmin(para, asunto.trim(), cuerpo);
+    pedido
       .then(() => {
         setResultado({
           ok: true,
-          texto: `Mail enviado a ${destinatario.trim()}.`,
+          texto: programar
+            ? `Mail programado para ${formatoMendoza(aIsoMendoza(enviarEl))} (hora de Mendoza), a ${para}.`
+            : `Mail enviado a ${para}.`,
         });
-        setDestinatario("");
-        setAsunto("");
-        setCuerpo("");
+        limpiarFormulario();
+        cargarProgramados();
       })
-      .catch(() =>
-        setResultado({ ok: false, texto: "Hubo un error, probá de nuevo." }),
+      .catch((err) =>
+        setResultado({
+          ok: false,
+          texto:
+            programar && err instanceof Error
+              ? err.message
+              : "Hubo un error, probá de nuevo.",
+        }),
       )
       .finally(() => setEnviando(false));
   }
 
+  function alCancelar(id: string) {
+    if (!window.confirm("¿Cancelar este mail programado?")) return;
+    cancelarMailProgramadoAdmin(id)
+      .then(() => setResultado({ ok: true, texto: "Mail cancelado." }))
+      .catch((err) =>
+        setResultado({
+          ok: false,
+          texto: err instanceof Error ? err.message : "No se pudo cancelar.",
+        }),
+      )
+      .finally(cargarProgramados);
+  }
+
   return (
-    <div className="mt-6 max-w-2xl">
+    <div className="mt-6">
       <div className="rounded-3xl bg-white p-7">
         <p className="font-bold">Enviar mail</p>
         <p className="mt-1.5 text-sm text-carbon/60">
@@ -457,6 +577,53 @@ function TabEmail() {
           <span className="font-bold">privacidad@ingcome.com.ar</span>, con el
           cuerpo insertado dentro del layout de marca de INGcome.
         </p>
+        <div className="mt-5 rounded-2xl border border-carbon/10 bg-humo/40 p-4">
+          <p className="text-xs font-bold uppercase tracking-widest text-carbon/50">
+            Plantilla: baja de datos personales
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input
+              aria-label="Nombre para el saludo"
+              value={bajaNombre}
+              onChange={(e) => setBajaNombre(e.target.value)}
+              placeholder="Nombre (saludo): Julián"
+              className="rounded-lg border border-carbon/15 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Nombre completo de la persona dada de baja"
+              value={bajaCompleto}
+              onChange={(e) => setBajaCompleto(e.target.value)}
+              placeholder="Nombre completo: Julián Micic de Rosas"
+              className="rounded-lg border border-carbon/15 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="ID de la ficha de persona"
+              value={bajaPersonaId}
+              onChange={(e) => setBajaPersonaId(e.target.value)}
+              placeholder="ID de persona: 27405"
+              className="rounded-lg border border-carbon/15 bg-white px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="IDs de las fichas de sociedad"
+              value={bajaSociedadIds}
+              onChange={(e) => setBajaSociedadIds(e.target.value)}
+              placeholder="IDs de sociedad (separados por coma): 14985"
+              className="rounded-lg border border-carbon/15 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={cargarPlantillaBaja}
+            className="mt-3 cursor-pointer rounded-full border border-vino px-4 py-2 text-sm font-bold text-vino transition-colors hover:bg-vino hover:text-white"
+          >
+            Cargar plantilla
+          </button>
+          <p className="mt-2 text-xs text-carbon/50">
+            Rellena asunto y cuerpo (podés editarlos antes de enviar). Los IDs
+            son los de las fichas dadas de baja; si los dejás vacíos, el mail
+            sale sin los links.
+          </p>
+        </div>
         <form onSubmit={alEnviar} className="mt-5 space-y-4">
           <div>
             <label
@@ -507,6 +674,34 @@ function TabEmail() {
               className="mt-1.5 w-full rounded-lg border border-carbon/15 px-3 py-2 text-sm"
             />
           </div>
+          <div>
+            <label
+              htmlFor="mail-enviar-el"
+              className="text-xs font-bold uppercase tracking-widest text-carbon/50"
+            >
+              Programar envío (opcional)
+            </label>
+            <input
+              id="mail-enviar-el"
+              type="datetime-local"
+              value={enviarEl}
+              onChange={(e) => setEnviarEl(e.target.value)}
+              className="mt-1.5 rounded-lg border border-carbon/15 px-3 py-2 text-sm"
+            />
+            {enviarEl && (
+              <button
+                type="button"
+                onClick={() => setEnviarEl("")}
+                className="ml-3 cursor-pointer text-xs font-bold text-vino underline"
+              >
+                Quitar y enviar ahora
+              </button>
+            )}
+            <p className="mt-1.5 text-xs text-carbon/50">
+              Hora de Mendoza. Vacío = se envía ahora. Hasta 30 días hacia
+              adelante.
+            </p>
+          </div>
           {resultado && (
             <p
               className={`text-sm font-bold ${resultado.ok ? "text-vino" : "text-red-600"}`}
@@ -519,10 +714,62 @@ function TabEmail() {
             disabled={!formularioValido || enviando}
             className="cursor-pointer rounded-full bg-vino px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-vino-oscuro disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {enviando ? "Enviando…" : "Enviar"}
+            {enviando ? (enviarEl ? "Programando…" : "Enviando…") : enviarEl ? "Programar" : "Enviar"}
           </button>
         </form>
       </div>
+
+      {programados.length > 0 && (
+        <div className="mt-6 rounded-3xl bg-white p-7">
+          <p className="font-bold">Mails programados</p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase tracking-widest text-carbon/50">
+                <tr>
+                  <th className="pb-2 pr-4">Se envía</th>
+                  <th className="pb-2 pr-4">Destinatario</th>
+                  <th className="pb-2 pr-4">Asunto</th>
+                  <th className="pb-2 pr-4">Estado</th>
+                  <th className="pb-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {programados.map((m) => (
+                  <tr key={m.id} className="border-t border-carbon/10 align-top">
+                    <td className="py-2 pr-4 whitespace-nowrap">
+                      {formatoMendoza(m.enviarEl)}
+                    </td>
+                    <td className="py-2 pr-4">{m.destinatario}</td>
+                    <td className="py-2 pr-4">{m.asunto}</td>
+                    <td
+                      className={`py-2 pr-4 font-bold ${m.estado === "error" ? "text-red-600" : ""}`}
+                      title={m.detalle ?? undefined}
+                    >
+                      {ETIQUETA_ESTADO_MAIL[m.estado]}
+                      {m.estado === "error" && m.detalle && (
+                        <span className="block text-xs font-normal">
+                          {m.detalle}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right">
+                      {m.estado === "programado" && (
+                        <button
+                          type="button"
+                          onClick={() => alCancelar(m.id)}
+                          className="cursor-pointer text-xs font-bold text-vino underline"
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
