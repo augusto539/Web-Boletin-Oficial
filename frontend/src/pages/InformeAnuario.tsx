@@ -142,6 +142,14 @@ export default function InformeAnuario() {
           {!anuario ? (
             <p className="mt-10 text-center text-sm text-carbon/50">Cargando…</p>
           ) : (
+            <>
+            {anuario.resumen.length > 0 && (
+              <div className="mt-8 space-y-3 text-lg leading-relaxed text-carbon/80">
+                {anuario.resumen.map((t) => (
+                  <p key={t}>{t}</p>
+                ))}
+              </div>
+            )}
             <div className="mt-10 grid gap-6 rounded-3xl bg-white p-8 shadow-sm sm:grid-cols-2">
               <Dato etiqueta="Sociedades constituidas" valor={String(anuario.sociedadesConstituidas)} />
               <Dato etiqueta="Personas involucradas" valor={String(anuario.personasInvolucradas)} />
@@ -149,6 +157,7 @@ export default function InformeAnuario() {
               <Dato etiqueta="Departamento más activo" valor={dato(anuario.departamentoMasActivo)} />
               <Dato etiqueta="Tipo de sociedad más común" valor={dato(anuario.tipoSociedadMasComun)} />
             </div>
+            </>
           )}
         </Reveal>
 

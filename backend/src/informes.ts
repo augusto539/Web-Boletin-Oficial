@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
+import { resumenAnuario } from "./anuarioResumen.js";
+import { PRIMER_ANIO_ANUARIO, SQL_CONSTITUCIONES } from "./constituciones.js";
 import { obtenerInformeMacro } from "./informeMacro.js";
 import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
@@ -13,11 +15,32 @@ import { obtenerInformeRed } from "./informeRed.js";
 // cálculo acá que armar una función SQL compleja para algo que corre una
 // vez al día.
 //
-// La fecha de constitución confiable no es sociedades.fecha_constitucion
-// (puede venir NULL) sino el acto real: actos JOIN tipos_acto.nombre =
-// 'Constitucion', mismo criterio que estadisticas_ultimo_anio() (ver
-// db/migrations/012_estadisticas.sql). Todo filtra sociedades.oculta =
-// FALSE (habeas data).
+// Qué cuenta como "sociedad constituida en el año X" está definido una sola
+// vez en constituciones.ts (SQL_CONSTITUCIONES), compartido con el
+// directorio: una fila por sociedad, fecha del contrato con respaldo en la
+// primera publicación del edicto. Todo filtra sociedades.oculta = FALSE
+// (habeas data).
+
+// Después de los upserts, borra las filas que el cálculo ya no produce (un
+// rubro que quedó en 0 en un año, una sociedad que pasó a oculta, un cambio
+// de criterio): sin esto quedaban con su número viejo para siempre.
+// `claves` = columnas de la clave primaria con su tipo SQL.
+async function borrarSobrantes(
+  tabla: string,
+  claves: Record<string, "int" | "text">,
+  filas: object[],
+): Promise<void> {
+  const columnas = Object.keys(claves);
+  const definicion = columnas.map((c) => `${c} ${claves[c]}`).join(", ");
+  const igualdad = columnas.map((c) => `x.${c} = t.${c}`).join(" AND ");
+  await pool().query(
+    `DELETE FROM ${tabla} t
+     WHERE NOT EXISTS (
+       SELECT 1 FROM jsonb_to_recordset($1::jsonb) AS x(${definicion}) WHERE ${igualdad}
+     )`,
+    [JSON.stringify(filas.map((f) => Object.fromEntries(columnas.map((c) => [c, (f as Record<string, unknown>)[c]]))))],
+  );
+}
 
 interface DepartamentoActivoRow {
   departamento_id: number;
@@ -31,17 +54,12 @@ async function recalcularDepartamentos(): Promise<number> {
       SELECT max(fecha_publicacion) AS hasta, max(fecha_publicacion) - INTERVAL '1 year' AS desde
       FROM actos
     ),
-    constituciones AS (
-      SELECT a.sociedad_id, a.fecha_publicacion
-      FROM actos a
-      JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-      JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
-    )
+    constituciones AS (${SQL_CONSTITUCIONES})
     SELECT
       dep.id AS departamento_id,
       count(*)::int AS cantidad_sociedades,
       count(*) FILTER (
-        WHERE c.fecha_publicacion > v.desde AND c.fecha_publicacion <= v.hasta
+        WHERE c.primera_publicacion > v.desde AND c.primera_publicacion <= v.hasta
       )::int AS cantidad_ultimo_anio
     FROM constituciones c
     JOIN sociedades s ON s.id = c.sociedad_id
@@ -52,6 +70,12 @@ async function recalcularDepartamentos(): Promise<number> {
     GROUP BY dep.id
   `);
 
+  // actualizado_el = cuándo cambiaron los números, no cuándo corrió el
+  // recálculo: el WHERE del DO UPDATE deja la fila intacta si los valores
+  // son iguales. Es lo que alimenta el <lastmod> del sitemap y el
+  // dateModified del JSON-LD: si dijera "hoy" todos los días (como antes),
+  // Google aprende que el lastmod del sitio miente y lo ignora en todas
+  // las páginas, fichas incluidas. Mismo criterio en los upserts de abajo.
   for (const r of rows) {
     await pool().query(
       `INSERT INTO informe_departamentos_activos
@@ -60,10 +84,13 @@ async function recalcularDepartamentos(): Promise<number> {
        ON CONFLICT (departamento_id) DO UPDATE SET
          cantidad_sociedades = EXCLUDED.cantidad_sociedades,
          cantidad_ultimo_anio = EXCLUDED.cantidad_ultimo_anio,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE (informe_departamentos_activos.cantidad_sociedades, informe_departamentos_activos.cantidad_ultimo_anio)
+             IS DISTINCT FROM (EXCLUDED.cantidad_sociedades, EXCLUDED.cantidad_ultimo_anio)`,
       [r.departamento_id, r.cantidad_sociedades, r.cantidad_ultimo_anio],
     );
   }
+  await borrarSobrantes("informe_departamentos_activos", { departamento_id: "int" }, rows);
   return rows.length;
 }
 
@@ -81,15 +108,15 @@ async function recalcularDepartamentosPorAnio(): Promise<number> {
   const { rows } = await pool().query<DepartamentoPorAnioRow>(`
     SELECT
       dep.id AS departamento_id,
-      extract(year FROM a.fecha_publicacion)::int AS anio,
+      c.anio,
       count(*)::int AS cantidad_sociedades
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
+    FROM (${SQL_CONSTITUCIONES}) c
+    JOIN sociedades s ON s.id = c.sociedad_id
     JOIN domicilios d ON d.id = s.domicilio_id
     JOIN localidades loc ON loc.id = d.localidad_id
     JOIN departamentos dep ON dep.id = loc.departamento_id
-    GROUP BY dep.id, anio
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY dep.id, c.anio
   `);
 
   for (const r of rows) {
@@ -98,10 +125,12 @@ async function recalcularDepartamentosPorAnio(): Promise<number> {
        VALUES ($1, $2, $3, now())
        ON CONFLICT (departamento_id, anio) DO UPDATE SET
          cantidad_sociedades = EXCLUDED.cantidad_sociedades,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE informe_departamento_por_anio.cantidad_sociedades IS DISTINCT FROM EXCLUDED.cantidad_sociedades`,
       [r.departamento_id, r.anio, r.cantidad_sociedades],
     );
   }
+  await borrarSobrantes("informe_departamento_por_anio", { departamento_id: "int", anio: "int" }, rows);
   return rows.length;
 }
 
@@ -118,12 +147,12 @@ interface AnuarioAcumulado {
 // ordenado por cantidad DESC se queda con el más frecuente de cada año.
 const SQL_MODA_POR_ANIO = (joinExtra: string, columnaValor: string) => `
   SELECT DISTINCT ON (anio) anio, valor FROM (
-    SELECT extract(year FROM a.fecha_publicacion)::int AS anio, ${columnaValor} AS valor, count(*) AS cnt
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
+    SELECT c.anio, ${columnaValor} AS valor, count(*) AS cnt
+    FROM (${SQL_CONSTITUCIONES}) c
+    JOIN sociedades s ON s.id = c.sociedad_id
     ${joinExtra}
-    GROUP BY anio, valor
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio, valor
   ) x
   ORDER BY anio, cnt DESC, valor
 `;
@@ -138,13 +167,12 @@ interface AnuarioMesRow {
 async function recalcularAnuarioMes(): Promise<number> {
   const { rows } = await pool().query<AnuarioMesRow>(`
     SELECT
-      extract(year FROM a.fecha_publicacion)::int AS anio,
-      extract(month FROM a.fecha_publicacion)::int AS mes,
+      c.anio,
+      c.mes,
       count(*)::int AS cantidad_sociedades
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
-    GROUP BY anio, mes
+    FROM (${SQL_CONSTITUCIONES}) c
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio, c.mes
   `);
 
   for (const r of rows) {
@@ -153,10 +181,12 @@ async function recalcularAnuarioMes(): Promise<number> {
        VALUES ($1, $2, $3, now())
        ON CONFLICT (anio, mes) DO UPDATE SET
          cantidad_sociedades = EXCLUDED.cantidad_sociedades,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE informe_anuario_mes.cantidad_sociedades IS DISTINCT FROM EXCLUDED.cantidad_sociedades`,
       [r.anio, r.mes, r.cantidad_sociedades],
     );
   }
+  await borrarSobrantes("informe_anuario_mes", { anio: "int", mes: "int" }, rows);
   return rows.length;
 }
 
@@ -173,14 +203,14 @@ interface AnuarioTipoSociedadRow {
 async function recalcularAnuarioTipoSociedad(): Promise<number> {
   const { rows } = await pool().query<AnuarioTipoSociedadRow>(`
     SELECT
-      extract(year FROM a.fecha_publicacion)::int AS anio,
+      c.anio,
       coalesce(ts.abreviatura, ts.nombre) AS tipo_sociedad,
       count(*)::int AS cantidad_sociedades
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
+    FROM (${SQL_CONSTITUCIONES}) c
+    JOIN sociedades s ON s.id = c.sociedad_id
     JOIN tipos_sociedad ts ON ts.id = s.tipo_sociedad_id
-    GROUP BY anio, tipo_sociedad
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio, tipo_sociedad
   `);
 
   for (const r of rows) {
@@ -189,10 +219,12 @@ async function recalcularAnuarioTipoSociedad(): Promise<number> {
        VALUES ($1, $2, $3, now())
        ON CONFLICT (anio, tipo_sociedad) DO UPDATE SET
          cantidad_sociedades = EXCLUDED.cantidad_sociedades,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE informe_anuario_tipo_sociedad.cantidad_sociedades IS DISTINCT FROM EXCLUDED.cantidad_sociedades`,
       [r.anio, r.tipo_sociedad, r.cantidad_sociedades],
     );
   }
+  await borrarSobrantes("informe_anuario_tipo_sociedad", { anio: "int", tipo_sociedad: "text" }, rows);
   return rows.length;
 }
 
@@ -211,15 +243,14 @@ interface AnuarioActividadRow {
 async function recalcularAnuarioActividad(): Promise<number> {
   const { rows } = await pool().query<AnuarioActividadRow>(`
     SELECT
-      extract(year FROM a.fecha_publicacion)::int AS anio,
+      c.anio,
       g.nombre AS grupo_clae,
       count(*)::int AS cantidad_sociedades
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
-    JOIN sociedad_actividades sa ON sa.sociedad_id = s.id AND sa.orden = 1
+    FROM (${SQL_CONSTITUCIONES}) c
+    JOIN sociedad_actividades sa ON sa.sociedad_id = c.sociedad_id AND sa.orden = 1
     JOIN grupos_clae g ON g.codigo = sa.clae_grupo
-    GROUP BY anio, grupo_clae
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio, grupo_clae
   `);
 
   for (const r of rows) {
@@ -228,29 +259,31 @@ async function recalcularAnuarioActividad(): Promise<number> {
        VALUES ($1, $2, $3, now())
        ON CONFLICT (anio, grupo_clae) DO UPDATE SET
          cantidad_sociedades = EXCLUDED.cantidad_sociedades,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE informe_anuario_actividad.cantidad_sociedades IS DISTINCT FROM EXCLUDED.cantidad_sociedades`,
       [r.anio, r.grupo_clae, r.cantidad_sociedades],
     );
   }
+  await borrarSobrantes("informe_anuario_actividad", { anio: "int", grupo_clae: "text" }, rows);
   return rows.length;
 }
 
 async function recalcularAnuario(): Promise<number> {
   const base = await pool().query<{ anio: number; sociedades_constituidas: number }>(`
-    SELECT extract(year FROM a.fecha_publicacion)::int AS anio, count(*)::int AS sociedades_constituidas
-    FROM actos a
-    JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
-    GROUP BY anio
+    SELECT c.anio, count(*)::int AS sociedades_constituidas
+    FROM (${SQL_CONSTITUCIONES}) c
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio
   `);
 
   const personas = await pool().query<{ anio: number; personas_involucradas: number }>(`
-    SELECT extract(year FROM a.fecha_publicacion)::int AS anio, count(DISTINCT vi.persona_id)::int AS personas_involucradas
-    FROM actos a
+    SELECT c.anio, count(DISTINCT vi.persona_id)::int AS personas_involucradas
+    FROM (${SQL_CONSTITUCIONES}) c
+    JOIN actos a ON a.sociedad_id = c.sociedad_id
     JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
-    JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
     JOIN vinculos vi ON vi.acto_alta_id = a.id AND vi.persona_id IS NOT NULL
-    GROUP BY anio
+    WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+    GROUP BY c.anio
   `);
 
   const grupoClae = await pool().query<{ anio: number; valor: string }>(
@@ -307,7 +340,13 @@ async function recalcularAnuario(): Promise<number> {
          grupo_clae_mas_activo = EXCLUDED.grupo_clae_mas_activo,
          departamento_mas_activo = EXCLUDED.departamento_mas_activo,
          tipo_sociedad_mas_comun = EXCLUDED.tipo_sociedad_mas_comun,
-         actualizado_el = now()`,
+         actualizado_el = now()
+       WHERE (informe_anuario.sociedades_constituidas, informe_anuario.personas_involucradas,
+              informe_anuario.grupo_clae_mas_activo, informe_anuario.departamento_mas_activo,
+              informe_anuario.tipo_sociedad_mas_comun)
+             IS DISTINCT FROM (EXCLUDED.sociedades_constituidas, EXCLUDED.personas_involucradas,
+              EXCLUDED.grupo_clae_mas_activo, EXCLUDED.departamento_mas_activo,
+              EXCLUDED.tipo_sociedad_mas_comun)`,
       [
         anio,
         d.sociedadesConstituidas,
@@ -318,6 +357,7 @@ async function recalcularAnuario(): Promise<number> {
       ],
     );
   }
+  await borrarSobrantes("informe_anuario", { anio: "int" }, [...porAnio.keys()].map((anio) => ({ anio })));
   return porAnio.size;
 }
 
@@ -548,6 +588,7 @@ informesPublicoRouter.get(
       departamentoMasActivo: fila.departamento_mas_activo,
       tipoSociedadMasComun: fila.tipo_sociedad_mas_comun,
       actualizadoEl: fila.actualizado_el,
+      resumen: await resumenAnuario(pool(), anio),
       meses,
       tipoSociedad,
       actividadesTop10,

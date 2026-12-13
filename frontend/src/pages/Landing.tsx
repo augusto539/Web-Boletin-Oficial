@@ -187,6 +187,16 @@ function NumerosEnVivo() {
             </article>
           </Reveal>
         </div>
+
+        <Reveal delay={0.3}>
+          <p className="mt-8 text-carbon/70">
+            ¿Preferís recorrer la base?{" "}
+            <Link to="/sociedades" className="font-bold text-vino underline-offset-4 hover:underline">
+              Explorá el directorio de sociedades
+            </Link>{" "}
+            por departamento, año, actividad o letra.
+          </p>
+        </Reveal>
       </div>
     </section>
   );

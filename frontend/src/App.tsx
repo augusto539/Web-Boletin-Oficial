@@ -18,6 +18,8 @@ import NotFound from "./pages/NotFound";
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminUsuario = lazy(() => import("./pages/AdminUsuario"));
 const BusquedaAvanzada = lazy(() => import("./pages/BusquedaAvanzada"));
+const Directorio = lazy(() => import("./pages/Directorio"));
+const DirectorioListado = lazy(() => import("./pages/DirectorioListado"));
 const Exploracion = lazy(() => import("./pages/Exploracion"));
 const InformeActividadesClae = lazy(
   () => import("./pages/InformeActividadesClae"),
@@ -125,6 +127,9 @@ export default function App() {
           />
           <Route path="/sociedad/:id" element={<Sociedad />} />
           <Route path="/persona/:id" element={<Persona />} />
+          <Route path="/sociedades" element={<Directorio />} />
+          <Route path="/sociedades/recientes" element={<DirectorioListado recientes />} />
+          <Route path="/sociedades/:tipo/:clave" element={<DirectorioListado />} />
           <Route
             path="/busqueda-avanzada"
             element={

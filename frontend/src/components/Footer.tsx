@@ -12,6 +12,18 @@ export function Footer() {
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
             Información societaria de Mendoza, estructurada a partir de fuentes públicas.
           </p>
+          <ul className="mt-4 space-y-1 text-sm">
+            <li>
+              <Link to="/sociedades" className="text-white/80 underline-offset-4 hover:underline">
+                Directorio de sociedades
+              </Link>
+            </li>
+            <li>
+              <Link to="/sociedades/recientes" className="text-white/80 underline-offset-4 hover:underline">
+                Constituidas recientemente
+              </Link>
+            </li>
+          </ul>
           <div className="mt-4 flex gap-4 text-sm">
             <Link to="/terminos" className="text-white/60 underline-offset-4 hover:underline">
               Términos

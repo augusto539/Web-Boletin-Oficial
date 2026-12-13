@@ -37,6 +37,9 @@ export interface Anuario {
   departamentoMasActivo: string | null;
   tipoSociedadMasComun: string | null;
   actualizadoEl: string;
+  // Párrafo propio del año, armado en el backend (anuarioResumen.ts) con las
+  // mismas cifras; el HTML para buscadores muestra el mismo texto.
+  resumen: string[];
   meses: { mes: number; cantidad: number }[];
   // "Otros" agrupa lo que pesa menos de 5% del total (ver informes.ts) --
   // ya viene recortado del backend, no hace falta repetir esa lógica acá.

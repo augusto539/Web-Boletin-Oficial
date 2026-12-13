@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "dev": "node scripts/sincronizar-textos.mjs && tsx watch src/server.ts",
+    "build": "node scripts/sincronizar-textos.mjs && tsc",
     "start": "node dist/server.js"
   },
   "dependencies": {
