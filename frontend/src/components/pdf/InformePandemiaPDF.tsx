@@ -1,4 +1,4 @@
-import { Circle, Document, G, Line, Page, Path, Rect, Svg, Text as SvgText, Text, View } from "@react-pdf/renderer";
+import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { fecha, hoyISO } from "../../lib/format";
 import {
   CRONOLOGIA,
@@ -26,6 +26,7 @@ import { EtiquetaEstudioPDF } from "./EtiquetaEstudioPDF";
 import { FuenteDatosPDF } from "./FuenteDatosPDF";
 import { GraficoBarrasPDF } from "./GraficoBarrasPDF";
 import { GraficoLineaPDF } from "./GraficoLineaPDF";
+import { SerieTemporalPDF, TablaPDF } from "./SerieTemporalPDF";
 import { estilosPDF as e, CARBON, VINO } from "./estilosPDF";
 
 const VINO_CLARO = "#c48b94";
@@ -44,166 +45,6 @@ function Pie() {
 }
 
 const c = (id: string) => `[${cita(id)}]`;
-
-// Líneas con muchos puntos (hasta 209 semanas), fases sombreadas y eventos
-// numerados. GraficoLineaPDF dibuja un punto y una etiqueta por valor, que
-// con series semanales no se lee.
-function LineasPDF({
-  titulo,
-  etiquetas,
-  series,
-  bandas = [],
-  marcas = [],
-  maxEtiquetas = 10,
-}: {
-  titulo: string;
-  etiquetas: string[];
-  series: { nombre: string; color: string; valores: (number | null)[] }[];
-  bandas?: { desde: number; hasta: number; etiqueta: string; color?: string }[];
-  marcas?: number[];
-  maxEtiquetas?: number;
-}) {
-  const ANCHO = 500;
-  const ALTO = 190;
-  const M = { arriba: marcas.length ? 22 : 10, abajo: 20, izquierda: 30, derecha: 8 };
-  const PA = ALTO - M.arriba - M.abajo;
-  const PW = ANCHO - M.izquierda - M.derecha;
-  const n = etiquetas.length;
-  const bruto = Math.max(1, ...series.flatMap((s) => s.valores.filter((v): v is number => v !== null)));
-  const unidad = 10 ** Math.floor(Math.log10(bruto / 4));
-  const max = Math.ceil(bruto / (4 * unidad)) * 4 * unidad;
-  const x = (i: number) => M.izquierda + (n <= 1 ? PW / 2 : (i / (n - 1)) * PW);
-  const y = (v: number) => M.arriba + PA - (v / max) * PA;
-  const col = n <= 1 ? PW : PW / (n - 1);
-  const cada = Math.max(1, Math.ceil(n / maxEtiquetas));
-
-  const path = (vals: (number | null)[]) => {
-    let d = "";
-    let abierto = false;
-    vals.forEach((v, i) => {
-      if (v === null) {
-        abierto = false;
-        return;
-      }
-      d += `${abierto ? "L" : "M"} ${x(i)} ${y(v)} `;
-      abierto = true;
-    });
-    return d;
-  };
-
-  return (
-    <View style={{ marginTop: 12, marginBottom: 4 }} wrap={false}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <Text style={{ fontSize: 11, fontWeight: 700, color: CARBON, marginBottom: 6, maxWidth: 330 }}>{titulo}</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {series.length > 1 &&
-            series.map((s) => (
-              <View key={s.nombre} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                <View style={{ width: 7, height: 7, backgroundColor: s.color, borderRadius: 1 }} />
-                <Text style={{ fontSize: 7, color: "#666666" }}>{s.nombre}</Text>
-              </View>
-            ))}
-          {bandas.map((b) => (
-            <View key={`banda-${b.etiqueta}`} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-              <View style={{ width: 10, height: 7, backgroundColor: b.color ?? VINO, opacity: 0.3, borderRadius: 1 }} />
-              <Text style={{ fontSize: 7, color: "#666666" }}>{b.etiqueta}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      <Svg width={ANCHO} height={ALTO} viewBox={`0 0 ${ANCHO} ${ALTO}`}>
-        {bandas.map((b) => (
-          <G key={`${b.etiqueta}-${b.desde}`}>
-            <Rect
-              x={Math.max(M.izquierda, x(b.desde) - col / 2)}
-              y={M.arriba}
-              width={Math.min(ANCHO - M.derecha, x(b.hasta) + col / 2) - Math.max(M.izquierda, x(b.desde) - col / 2)}
-              height={PA}
-              fill={b.color ?? VINO}
-              fillOpacity={0.1}
-            />
-            {Math.min(ANCHO - M.derecha, x(b.hasta) + col / 2) - Math.max(M.izquierda, x(b.desde) - col / 2) >
-              b.etiqueta.length * 3.4 + 6 && (
-              <SvgText x={Math.max(M.izquierda, x(b.desde) - col / 2) + 3} y={M.arriba + 8} style={{ fontSize: 6, fill: VINO }}>
-                {b.etiqueta}
-              </SvgText>
-            )}
-          </G>
-        ))}
-        {[0, 0.25, 0.5, 0.75, 1].map((p) => {
-          const yy = M.arriba + PA - p * PA;
-          return (
-            <G key={p}>
-              <Line x1={M.izquierda} x2={ANCHO - M.derecha} y1={yy} y2={yy} stroke="#e5e5e5" strokeWidth={0.6} />
-              <SvgText x={M.izquierda - 4} y={yy + 2} textAnchor="end" style={{ fontSize: 6, fill: "#999999" }}>
-                {num(max * p)}
-              </SvgText>
-            </G>
-          );
-        })}
-        {series.map((s) => (
-          <Path key={s.nombre} d={path(s.valores)} fill="none" stroke={s.color} strokeWidth={1.4} />
-        ))}
-        {marcas.map((i, k) => (
-          <G key={`${i}-${k}`}>
-            <Line x1={x(i)} x2={x(i)} y1={M.arriba - 4} y2={M.arriba + PA} stroke={CARBON} strokeOpacity={0.5} strokeWidth={0.6} strokeDasharray="2 2" />
-            <Circle cx={x(i)} cy={M.arriba - 10} r={5.5} fill={CARBON} />
-            <SvgText x={x(i)} y={M.arriba - 8} textAnchor="middle" style={{ fontSize: 6, fill: "#ffffff" }}>
-              {String(k + 1)}
-            </SvgText>
-          </G>
-        ))}
-        {etiquetas.map((t, i) =>
-          i % cada === 0 ? (
-            <SvgText key={`${t}-${i}`} x={x(i)} y={ALTO - M.abajo + 11} textAnchor="middle" style={{ fontSize: 6.5, fill: "#666666" }}>
-              {t}
-            </SvgText>
-          ) : null,
-        )}
-      </Svg>
-    </View>
-  );
-}
-
-function TablaPDF({
-  columnas,
-  filas,
-  anchoPrimera = "36%",
-  anchos,
-}: {
-  columnas: string[];
-  filas: string[][];
-  anchoPrimera?: string;
-  /** Anchos de todas las columnas; con esto, todas alineadas a la izquierda. */
-  anchos?: string[];
-}) {
-  const resto = `${(100 - Number.parseFloat(anchoPrimera)) / (columnas.length - 1)}%`;
-  const ancho = (i: number) => anchos?.[i] ?? (i === 0 ? anchoPrimera : resto);
-  const alinear = (i: number) => (anchos || i === 0 ? "left" : "right");
-  return (
-    <View>
-      <View style={e.filaEncabezado}>
-        {columnas.map((col, i) => (
-          <Text key={col || i} style={[e.celdaEncabezado, { width: ancho(i), textAlign: alinear(i) }]}>
-            {col}
-          </Text>
-        ))}
-      </View>
-      {filas.map((f) => (
-        <View key={f[0]} style={[e.fila, { paddingVertical: 3.5 }]} wrap={false}>
-          {f.map((v, i) => (
-            <Text
-              key={i}
-              style={[e.celda, { fontSize: 8, width: ancho(i), textAlign: alinear(i), paddingRight: alinear(i) === "left" ? 6 : 0 }]}
-            >
-              {v}
-            </Text>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
 
 // Versión PDF de pages/InformePandemia.tsx: mismos textos y cifras.
 export function InformePandemiaPDF({ d }: { d: InformePandemia }) {
@@ -243,7 +84,7 @@ export function InformePandemiaPDF({ d }: { d: InformePandemia }) {
         </View>
 
         <View style={e.seccion}>
-          <LineasPDF
+          <SerieTemporalPDF
             titulo="1. Cuatro años de sociedades, semana a semana (constituciones publicadas)"
             etiquetas={d.semanas.map((s) => semanaCorta(s.semana))}
             series={[{ nombre: "Constituciones", color: VINO, valores: d.semanas.map((s) => s.publicadas) }]}
@@ -269,7 +110,7 @@ export function InformePandemiaPDF({ d }: { d: InformePandemia }) {
 
       <Page size="A4" style={e.pagina} wrap>
         <View style={e.seccion}>
-          <LineasPDF
+          <SerieTemporalPDF
             titulo="2. Siete semanas en cero (febrero a julio de 2020, por semana)"
             etiquetas={zoom.map((s) => semanaCorta(s.semana))}
             series={[
@@ -340,7 +181,7 @@ export function InformePandemiaPDF({ d }: { d: InformePandemia }) {
             norma de Mendoza que fije cuándo volvieron a atender. La recuperación coincide con la reapertura del
             registro, pero los datos no permiten atribuírsela solo a ella.
           </Text>
-          <LineasPDF
+          <SerieTemporalPDF
             titulo="Días entre la firma y la publicación (mediana de cada mes), 2019–2021"
             etiquetas={demora.map((m) => mesCorto(m.mes))}
             series={[{ nombre: "Días", color: VINO, valores: demora.map((m) => m.dias) }]}

@@ -45,6 +45,7 @@ const ETIQUETAS_TIPO_DESCARGA: Record<string, string> = {
   informe_analisis_redes: "Informe: Análisis de Redes",
   informe_red_societaria: "Informe: La red societaria (en vivo)",
   informe_pandemia: "Informe: La pandemia y la creación de sociedades",
+  informe_macro: "Informe: ¿La economía crea sociedades?",
 };
 
 function fechaHora(iso: string): string {

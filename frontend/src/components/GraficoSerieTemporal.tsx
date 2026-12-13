@@ -59,6 +59,7 @@ export function GraficoSerieTemporal({
   pie,
   bandas,
   marcas,
+  ejeDesdeCero = true,
 }: {
   titulo: string;
   subtitulo?: string;
@@ -74,6 +75,8 @@ export function GraficoSerieTemporal({
   bandas?: BandaTemporal[];
   /** Se numeran 1, 2, 3… en el orden recibido. */
   marcas?: MarcaTemporal[];
+  /** Solo líneas: false ajusta el eje a los datos (índices que se mueven lejos del cero). */
+  ejeDesdeCero?: boolean;
 }) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
   // Con marcas hace falta lugar arriba para los números.
@@ -90,6 +93,22 @@ export function GraficoSerieTemporal({
         ? // Conteos: mínimo 4 para que la grilla (cuartos) caiga en enteros.
           topeRedondo(Math.max(4, ...totales))
         : topeRedondo(Math.max(0, ...series.flatMap((s) => s.valores.filter((v): v is number => v !== null))));
+  // Líneas con valores negativos (p. ej. variaciones %): el eje baja de cero
+  // con el mismo paso redondo, y la línea del cero se marca más fuerte.
+  const valoresLinea = modo === "lineas" ? series.flatMap((s) => s.valores.filter((v): v is number => v !== null)) : [];
+  const minimoLinea = ejeDesdeCero ? Math.min(0, ...valoresLinea) : Math.min(...valoresLinea);
+  let piso = 0;
+  let techo = max;
+  if (valoresLinea.length && (minimoLinea < 0 || !ejeDesdeCero)) {
+    const maximoLinea = ejeDesdeCero ? Math.max(0, ...valoresLinea) : Math.max(...valoresLinea);
+    let pasoY = topeRedondo((maximoLinea - minimoLinea) / 1) / 4;
+    piso = Math.floor(minimoLinea / pasoY) * pasoY;
+    while (piso + 4 * pasoY < maximoLinea) {
+      pasoY = topeRedondo(pasoY * 4 + 1) / 4;
+      piso = Math.floor(minimoLinea / pasoY) * pasoY;
+    }
+    techo = piso + 4 * pasoY;
+  }
 
   const paso = n > 0 ? PLOT_ANCHO / n : PLOT_ANCHO;
   // Barras: cada punto ocupa una columna. Líneas/áreas: de borde a borde.
@@ -99,7 +118,7 @@ export function GraficoSerieTemporal({
       : n <= 1
         ? M.izquierda + PLOT_ANCHO / 2
         : M.izquierda + (i / (n - 1)) * PLOT_ANCHO;
-  const y = (v: number) => M.arriba + PA - (v / max) * PA;
+  const y = (v: number) => M.arriba + PA - ((v - piso) / (techo - piso)) * PA;
   const anchoColumna = modo === "barras" ? paso : n <= 1 ? PLOT_ANCHO : PLOT_ANCHO / (n - 1);
 
   const cadaCuanto = Math.max(1, Math.ceil(n / MAX_ETIQUETAS_EJE));
@@ -137,7 +156,7 @@ export function GraficoSerieTemporal({
   }
 
   const textoGrilla = (p: number) =>
-    modo === "porcentaje" ? `${Math.round(p * 100)} %` : mostrar(Math.round(max * p * 100) / 100);
+    modo === "porcentaje" ? `${Math.round(p * 100)} %` : mostrar(Math.round((piso + (techo - piso) * p) * 100) / 100);
 
   return (
     <div className="relative rounded-3xl bg-white p-6 sm:p-7">
@@ -190,6 +209,9 @@ export function GraficoSerieTemporal({
               </g>
             );
           })}
+          {piso < 0 && (
+            <line x1={M.izquierda} x2={ANCHO - M.derecha} y1={y(0)} y2={y(0)} stroke="#191d20" strokeOpacity={0.35} strokeWidth={1} />
+          )}
 
           {bandas?.map((b) => {
             const x0 = x(b.desde) - anchoColumna / 2;

@@ -205,3 +205,76 @@ export interface InformePandemia {
 export function obtenerInformePandemia(): Promise<InformePandemia> {
   return get("/api/informes/pandemia");
 }
+
+// --- "¿La economía crea sociedades?" (backend/src/informeMacro.ts) -----------
+
+export interface MesMacro {
+  mes: string;
+  sas: number;
+  sa: number;
+  srl: number;
+  total: number;
+}
+
+export interface AnioMacro {
+  anio: number;
+  total: number;
+  sas: number;
+  sa: number;
+  srl: number;
+  variacion: number | null;
+  emae: number | null;
+  empleoMendoza: number | null;
+  pbgMendoza: number | null;
+}
+
+export interface PruebaMacro {
+  r: number;
+  p: number;
+  n: number;
+}
+
+export interface VariablePruebaMacro {
+  clave: string;
+  nombre: string;
+  principal: { d0: PruebaMacro | null; d4: PruebaMacro | null };
+  sasSolas: PruebaMacro | null;
+  total2019: PruebaMacro | null;
+  total2020: PruebaMacro | null;
+}
+
+export interface InformeMacro {
+  generadoEl: string;
+  corte: string;
+  seriesDescargadasEl: string;
+  analisisDesde: string;
+  pandemia: { desde: string; hasta: string };
+  primeraSas: string | null;
+  meses: MesMacro[];
+  anios: AnioMacro[];
+  indices: { mes: string; constituciones: number | null; emae: number | null; empleoMendoza: number | null }[];
+  neutralizada: {
+    mes: string;
+    acciones: number | null;
+    creditoReal: number | null;
+    salarioReal: number | null;
+    tipoCambioReal: number | null;
+  }[];
+  decreto209: {
+    saFirmadasPorMes: { mes: string; sa: number }[];
+    sa: {
+      medianaAntes: number | null;
+      medianaDespues: number | null;
+      pct30MAntes: number;
+      pct30MDespues: number;
+      nAntes: number;
+      nDespues: number;
+    };
+    sas: { medianaAntes: number | null; medianaDespues: number | null };
+  };
+  pruebas: VariablePruebaMacro[];
+}
+
+export function obtenerInformeMacro(): Promise<InformeMacro> {
+  return get("/api/informes/economia");
+}

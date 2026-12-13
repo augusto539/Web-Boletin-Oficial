@@ -33,3 +33,16 @@ En `InformesHub.tsx`, separar los informes **en vivo** (se recalculan solos:
 anuarios, departamentos más activos, "La red societaria de Mendoza") de los
 **estudios fechados** (nichos, mujeres fundadoras, actividades CLAE, "El mapa
 oculto"…), cada grupo con su título y una línea que explique la diferencia.
+
+## 3. Informe "¿La economía crea sociedades?": sumar los cierres (pendiente, 13/12/2026)
+
+Cuando el pipeline extraiga la otra sección del Boletín donde se publican las
+disoluciones, liquidaciones y cancelaciones de sociedades, buscar relaciones de
+esos cierres con las mismas variables macro del informe (`backend/src/data/seriesMacro.ts`,
+`backend/src/informeMacro.ts`): EMAE, empleo privado de Mendoza, salario real,
+crédito real, tipo de cambio real, inflación y Badlar. Hipótesis a probar: los
+cierres deberían ser más procíclicos (suben en las recesiones) que las
+constituciones. Usar el mismo método (variación interanual de 12 meses móviles,
+sin pandemia, permutación por bloques) y, si da algo, sumar una sección
+"aperturas contra cierres" al informe. Detalle del método en
+`docs/plan_informe_macro.md`.

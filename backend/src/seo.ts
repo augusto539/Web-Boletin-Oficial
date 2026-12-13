@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { type Request, type Response, Router } from "express";
 import { Pool } from "pg";
 import { asyncHandler } from "./asyncHandler.js";
+import { obtenerInformeMacro } from "./informeMacro.js";
 import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
 import {
@@ -888,6 +889,7 @@ seoRouter.get(
         <li><a href="/informes/mujeres-fundadoras">Las Mujeres que Fundan Empresas en Mendoza</a></li>
         <li><a href="/informes/actividades-clae">Qué hacen realmente las empresas mendocinas: anatomía del nomenclador CLAE</a></li>
         <li><a href="/informes/red-societaria">La red societaria de Mendoza, en vivo</a></li>
+        <li><a href="/informes/economia">¿La economía crea sociedades?</a></li>
         <li><a href="/informes/pandemia">La pandemia y la creación de sociedades en Mendoza</a></li>
         <li><a href="/informes/analisis-redes">El mapa oculto de las sociedades mendocinas: análisis de redes</a></li>
       </ul>
@@ -913,6 +915,52 @@ seoRouter.get(
     </main>
   `.trim();
 
+    res.set("Content-Type", "text/html; charset=utf-8");
+    res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
+  }),
+);
+
+// Estudio "¿La economía crea sociedades?": mismas cifras que la página
+// (informeMacro.ts), como HTML real para crawlers.
+seoRouter.get(
+  "/informes/economia",
+  asyncHandler(async (_req: Request, res: Response, next) => {
+    const base = leerIndexHtml();
+    if (!base) return next();
+    const d = await obtenerInformeMacro();
+    const n = (v: number) => Math.round(v).toLocaleString("es-AR");
+    const v = (x: number | null) =>
+      x === null ? "sin dato" : `${x > 0 ? "+" : ""}${x.toLocaleString("es-AR", { maximumFractionDigits: 1 })} %`;
+    const r = (x: number) => x.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const corte = `${MESES[Number(d.corte.slice(5, 7)) - 1]} de ${d.corte.slice(0, 4)}`;
+    const prueba = (clave: string) => d.pruebas.find((p) => p.clave === clave)?.principal.d4 ?? null;
+    const emae = prueba("emae");
+    const credito = prueba("creditoReal");
+    const sa = d.decreto209.sa;
+    const title = "¿La economía crea sociedades? Constituciones en Mendoza contra la actividad | INGcome";
+    const description =
+      "Nueve años de constituciones de sociedades en Mendoza comparados con la actividad, el empleo, el salario y el crédito. La creación de sociedades no sigue a la economía: la mueven las reglas.";
+    const canonical = `${siteUrl()}/informes/economia`;
+    const filasAnios = d.anios
+      .map((a) => `<tr><td>${a.anio}</td><td>${n(a.total)}</td><td>${v(a.variacion)}</td><td>${v(a.emae)}</td><td>${v(a.empleoMendoza)}</td></tr>`)
+      .join("");
+    const contentHtml = `
+    <main>
+      <h1>¿La economía crea sociedades?</h1>
+      <p><strong>Estudio fechado: datos hasta ${corte}.</strong> Las cifras y gráficos no se actualizan solos.</p>
+      <p>Comparamos las constituciones de sociedades anónimas, de responsabilidad limitada y por acciones simplificadas publicadas en el Boletín Oficial de Mendoza con la actividad económica (EMAE, INDEC), el empleo privado registrado de Mendoza, el salario real, el crédito real y el tipo de cambio real.</p>
+      <h2>El total no sigue a la economía</h2>
+      <table><thead><tr><th>Año</th><th>Constituciones</th><th>Variación</th><th>Actividad nacional</th><th>Empleo Mendoza</th></tr></thead>
+        <tbody>${filasAnios}</tbody></table>
+      <h2>Lo que sí mueve la serie: las reglas</h2>
+      <p>La llegada de la S.A.S. (Ley 27.349, 2017), la pandemia de 2020 y el Decreto 209/2024, que desde el 01/03/2024 exige $30.000.000 de capital a las sociedades anónimas. Desde entonces la mediana del capital de las S.A. nuevas pasó de ${"$"}${n(sa.medianaAntes ?? 0)} a ${"$"}${n(sa.medianaDespues ?? 0)}, y las S.A.S. ocuparon su lugar.</p>
+      <h2>Sacando las reglas del medio</h2>
+      <p>Sumando S.A. y S.A.S. para neutralizar el traspaso, la relación con la actividad es prácticamente nula${emae ? ` (r = ${r(emae.r)})` : ""}. La única señal es con el crédito real${credito ? ` (r = ${r(credito.r)})` : ""}: se crean más sociedades cuando cae. Con un solo ciclo de datos desde 2021, es una hipótesis.</p>
+      <p>Ver también: <a href="/informes/pandemia">La pandemia y la creación de sociedades en Mendoza</a>.</p>
+      ${fuenteDatosHtml()}
+    </main>
+  `.trim();
     res.set("Content-Type", "text/html; charset=utf-8");
     res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
   }),
@@ -2839,6 +2887,7 @@ seoRouter.get(
       `  <url><loc>${siteUrl()}/informes/mujeres-fundadoras</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/actividades-clae</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/red-societaria</loc><lastmod>${hoy}</lastmod></url>`,
+      `  <url><loc>${siteUrl()}/informes/economia</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/pandemia</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/analisis-redes</loc><lastmod>${hoy}</lastmod></url>`,
       ...anios.map(

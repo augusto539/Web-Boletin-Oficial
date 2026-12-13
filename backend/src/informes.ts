@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
+import { obtenerInformeMacro } from "./informeMacro.js";
 import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
 
@@ -358,6 +359,15 @@ informesPublicoRouter.get(
 );
 
 // Estudio fechado "La pandemia y la creación de sociedades" (informePandemia.ts).
+// Estudio fechado "¿La economía crea sociedades?": constituciones de la base
+// (sin ocultas) contra series macro fijas en data/seriesMacro.ts.
+informesPublicoRouter.get(
+  "/economia",
+  asyncHandler(async (_req, res) => {
+    res.json(await obtenerInformeMacro());
+  }),
+);
+
 informesPublicoRouter.get(
   "/pandemia",
   asyncHandler(async (_req, res) => {

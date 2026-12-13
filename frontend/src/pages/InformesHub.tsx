@@ -188,6 +188,18 @@ export default function InformesHub() {
               </p>
             </Link>
             <Link
+              to="/informes/economia"
+              className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+            >
+              <h3 className="text-lg font-bold text-vino">
+                ¿La economía crea sociedades?
+              </h3>
+              <p className="mt-2 text-sm text-carbon/60">
+                Nueve años de constituciones contra la actividad, el empleo
+                y el salario: lo que mueve la serie son las reglas.
+              </p>
+            </Link>
+            <Link
               to="/informes/pandemia"
               className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
             >
