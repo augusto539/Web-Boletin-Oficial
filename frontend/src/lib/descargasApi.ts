@@ -23,7 +23,8 @@ export type TipoDescarga =
   | "informe_nicho_seguridad_privada"
   | "informe_mujeres_fundadoras"
   | "informe_actividades_clae"
-  | "informe_analisis_redes";
+  | "informe_analisis_redes"
+  | "informe_red_societaria";
 
 // Fire-and-forget: mismo criterio que registrarBusqueda (historialApi.ts) --
 // no bloquea la descarga ni rompe nada si falla (usuario anónimo -> 401,

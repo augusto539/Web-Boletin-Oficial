@@ -43,6 +43,10 @@ export function InformeAnalisisRedesPDF() {
           <Text style={e.etiquetaTipo}>Informe de datos · Análisis de redes</Text>
           <Text style={e.titulo}>El mapa oculto de las sociedades mendocinas</Text>
           <Text style={e.subtitulo}>Qué dice la teoría de grafos del registro societario</Text>
+          <Text style={{ fontSize: 8.5, color: "#691824", marginTop: 6 }}>
+            Análisis al 31/07/2026: las cifras de este estudio no se actualizan. La red de hoy, en
+            ingcome.com.ar/informes/red-societaria
+          </Text>
         </View>
 
         <View style={e.seccion}>
@@ -159,8 +163,8 @@ export function InformeAnalisisRedesPDF() {
             Tres de sus cuatro fundadores públicos están en el registro:
           </Text>
           <View style={e.filaEncabezado}>
-            <Text style={[e.celdaEncabezado, { width: "32%" }]}>Fundador (fuente pública)</Text>
-            <Text style={[e.celdaEncabezado, { width: "68%" }]}>En la base</Text>
+            <Text style={[e.celdaEncabezado, { width: "32%" }]}>Cofundador/a</Text>
+            <Text style={[e.celdaEncabezado, { width: "68%" }]}>En la base (profesión y rol)</Text>
           </View>
           {FUNDADORES_EMBARCA.map((f) => (
             <View key={f.publico} style={e.fila} wrap={false}>
@@ -192,8 +196,8 @@ export function InformeAnalisisRedesPDF() {
         <Text style={{ fontSize: 8, color: "#999999", marginTop: 2 }}>
           Quince sociedades anónimas constituidas en tres meses de 2017 con el mismo directorio, los
           mismos síndicos y el mismo domicilio. 14 de las 15 tienen actividad CLAE registrada: 13
-          declaran "Generación de energía n.c.p.". El informe fuente nombra a los tres directores
-          titulares pero no a los síndicos, identificados acá por su rol.
+          declaran "Generación de energía n.c.p.". Directores y síndicos van identificados solo
+          por su rol.
         </Text>
 
         <Pie />

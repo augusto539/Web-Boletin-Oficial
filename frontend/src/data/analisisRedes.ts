@@ -76,39 +76,43 @@ export const EVOLUCION_TABLA = ANIOS_EVOLUCION.map((anio, i) => ({
 // Gráfico 2 del análisis original: top 10 por centralidad de intermediación,
 // ya filtrado a personas (las sociedades grandes aparecían como "puente" por
 // puro artefacto bipartito -- ver la compuerta de validación del informe).
+// Anonimizado el 13/12/2026: el sitio público no publica rankings de personas
+// físicas (Ley 25.326 -- perfilar a alguien por nombre por su posición en la
+// red). Quedan el puesto y la profesión declarada.
 export const BETWEENNESS_TOP10 = [
-  { etiqueta: "Gonzalo Agustín Innocenti", etiquetaSecundaria: "ingeniero industrial", valor: 0.368, color: VINO },
-  { etiqueta: "Matías Demián Benegas", etiquetaSecundaria: "comerciante", valor: 0.365, color: VINO },
-  { etiqueta: "Martín Salassa", etiquetaSecundaria: "emprendedor", valor: 0.364, color: VINO },
-  { etiqueta: "Leonardo Jose Andreu", etiquetaSecundaria: "abogado", valor: 0.355, color: VINO },
-  { etiqueta: "Mauricio Oscar Moreno", etiquetaSecundaria: "emprendedor", valor: 0.351, color: VINO },
-  { etiqueta: "Eugenio Sebastián Oliveri", etiquetaSecundaria: "ingeniero industrial", valor: 0.346, color: VINO },
-  { etiqueta: "Francisco Agustín Ortega", etiquetaSecundaria: "contador público", valor: 0.346, color: VINO },
-  { etiqueta: "Germán Carlos Griffouliere", etiquetaSecundaria: "empresario", valor: 0.342, color: VINO },
-  { etiqueta: "Ignacio Nahuel Yunes Leon", etiquetaSecundaria: "contador", valor: 0.333, color: VINO },
-  { etiqueta: "Lara Juan Bautista", etiquetaSecundaria: "ingeniero industrial", valor: 0.326, color: VINO },
+  { etiqueta: "Persona 1", etiquetaSecundaria: "ingeniero industrial", valor: 0.368, color: VINO },
+  { etiqueta: "Persona 2", etiquetaSecundaria: "comerciante", valor: 0.365, color: VINO },
+  { etiqueta: "Persona 3", etiquetaSecundaria: "emprendedor", valor: 0.364, color: VINO },
+  { etiqueta: "Persona 4", etiquetaSecundaria: "abogado", valor: 0.355, color: VINO },
+  { etiqueta: "Persona 5", etiquetaSecundaria: "emprendedor", valor: 0.351, color: VINO },
+  { etiqueta: "Persona 6", etiquetaSecundaria: "ingeniero industrial", valor: 0.346, color: VINO },
+  { etiqueta: "Persona 7", etiquetaSecundaria: "contador público", valor: 0.346, color: VINO },
+  { etiqueta: "Persona 8", etiquetaSecundaria: "empresario", valor: 0.342, color: VINO },
+  { etiqueta: "Persona 9", etiquetaSecundaria: "contador", valor: 0.333, color: VINO },
+  { etiqueta: "Persona 10", etiquetaSecundaria: "ingeniero industrial", valor: 0.326, color: VINO },
 ];
 
+// Sin nombres desde el 13/12/2026 (mismo criterio que BETWEENNESS_TOP10):
+// solo profesión y rol en la sociedad.
 export const FUNDADORES_EMBARCA = [
-  { publico: "Gonzalo Innocenti", enLaBase: "Gonzalo Agustín Innocenti, ingeniero industrial — Socio y Gerente Suplente" },
-  { publico: "Valentina Terranova", enLaBase: "Valentina Terranova, emprendedora — Socio y Gerente Titular" },
-  { publico: "Belén Fernández", enLaBase: "María Belén Fernández, docente — Socio" },
+  { publico: "Cofundador/a 1", enLaBase: "Ingeniero industrial — socio y gerente suplente" },
+  { publico: "Cofundador/a 2", enLaBase: "Emprendedora — socia y gerente titular" },
+  { publico: "Cofundador/a 3", enLaBase: "Docente — socia" },
 ];
 
 // Gráfico 3 del análisis original: el k-core máximo (=7) del grafo G2. Las 15
 // sociedades comparten los mismos 3 directores titulares, los mismos 3
-// síndicos titulares y el mismo domicilio. El informe fuente nombra a los
-// directores pero no a los síndicos, así que estos van identificados por su
-// rol en vez de inventarles un nombre.
+// síndicos titulares y el mismo domicilio. Desde el 13/12/2026 directores y
+// síndicos van identificados solo por su rol (sin nombres de personas).
 const SOCIEDADES_HOLDING = [
   "Allen", "Auquinco", "Butaco", "Calbuco", "Collico", "Kuar", "Kuntur", "Kunuk",
   "Liuco", "Nahuen", "Nauco", "Petrehué", "Trancurá", "Xetiu", "Yelap",
 ];
 
 const PERSONAS_HOLDING = [
-  "Guiñazú Fader",
-  "Japaz",
-  "Magistocchi",
+  "Director 1",
+  "Director 2",
+  "Director 3",
   "Síndico 1",
   "Síndico 2",
   "Síndico 3",

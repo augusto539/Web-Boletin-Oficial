@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
+import { obtenerInformeRed } from "./informeRed.js";
 
 // Precómputo de /informes (ver docs/pendientes.md). A diferencia del resto
 // del schema (que carga el pipeline Python externo), estas dos tablas las
@@ -343,6 +344,17 @@ export async function recalcularInformes(): Promise<{
 // las páginas de /informes. El HTML servido a crawlers ya viene armado por
 // el middleware SEO (ver seo.ts), que lee estas mismas tablas directo. ---
 export const informesPublicoRouter = Router();
+
+// "La red societaria de Mendoza" (en vivo): ver informeRed.ts. 404 hasta que
+// la red se calcule por primera vez.
+informesPublicoRouter.get(
+  "/red-societaria",
+  asyncHandler(async (_req, res) => {
+    const informe = await obtenerInformeRed();
+    if (!informe) return res.status(404).json({ error: "La red todavía no se calculó." });
+    return res.json(informe);
+  }),
+);
 
 informesPublicoRouter.get(
   "/departamentos-activos",

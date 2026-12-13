@@ -31,6 +31,7 @@ const TIPOS_VALIDOS = new Set([
   "informe_mujeres_fundadoras",
   "informe_actividades_clae",
   "informe_analisis_redes",
+  "informe_red_societaria",
 ]);
 const FORMATOS_VALIDOS = new Set(["pdf", "excel"]);
 

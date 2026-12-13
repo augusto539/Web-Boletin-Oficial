@@ -23,6 +23,7 @@ const InformeActividadesClae = lazy(
   () => import("./pages/InformeActividadesClae"),
 );
 const InformeAnalisisRedes = lazy(() => import("./pages/InformeAnalisisRedes"));
+const InformeRedSocietaria = lazy(() => import("./pages/InformeRedSocietaria"));
 const InformeAnuario = lazy(() => import("./pages/InformeAnuario"));
 const InformeDepartamentosActivos = lazy(
   () => import("./pages/InformeDepartamentosActivos"),
@@ -216,6 +217,7 @@ export default function App() {
             path="/informes/analisis-redes"
             element={<InformeAnalisisRedes />}
           />
+          <Route path="/informes/red-societaria" element={<InformeRedSocietaria />} />
           <Route path="/informes/:anuarioSlug" element={<InformeAnuario />} />
           <Route path="/notificaciones" element={<Notificaciones />} />
           <Route path="/terminos" element={<Terminos />} />

@@ -145,6 +145,19 @@ export default function InformesHub() {
               </p>
             </Link>
             <Link
+              to="/informes/red-societaria"
+              className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+            >
+              <p className="text-xs font-bold tracking-wider text-vino/70 uppercase">En vivo</p>
+              <h3 className="mt-1 text-lg font-bold text-vino">
+                La red societaria de Mendoza
+              </h3>
+              <p className="mt-2 text-sm text-carbon/60">
+                Quién está conectado con quién: islas, puentes y comunidades,
+                recalculados cada noche.
+              </p>
+            </Link>
+            <Link
               to="/informes/analisis-redes"
               className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
             >

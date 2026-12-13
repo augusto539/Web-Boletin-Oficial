@@ -43,6 +43,7 @@ const ETIQUETAS_TIPO_DESCARGA: Record<string, string> = {
   informe_mujeres_fundadoras: "Informe: Mujeres que Fundan Empresas",
   informe_actividades_clae: "Informe: Actividades CLAE",
   informe_analisis_redes: "Informe: Análisis de Redes",
+  informe_red_societaria: "Informe: La red societaria (en vivo)",
 };
 
 function fechaHora(iso: string): string {

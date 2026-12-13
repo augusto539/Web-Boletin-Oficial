@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { type Request, type Response, Router } from "express";
 import { Pool } from "pg";
 import { asyncHandler } from "./asyncHandler.js";
+import { obtenerInformeRed } from "./informeRed.js";
 import {
   DEPARTAMENTOS_CANNABIS,
   ENTIDADES,
@@ -880,6 +881,7 @@ seoRouter.get(
         <li><a href="/informes/departamentos-mas-activos">Departamentos más activos</a></li>
         <li><a href="/informes/mujeres-fundadoras">Las Mujeres que Fundan Empresas en Mendoza</a></li>
         <li><a href="/informes/actividades-clae">Qué hacen realmente las empresas mendocinas: anatomía del nomenclador CLAE</a></li>
+        <li><a href="/informes/red-societaria">La red societaria de Mendoza, en vivo</a></li>
         <li><a href="/informes/analisis-redes">El mapa oculto de las sociedades mendocinas: análisis de redes</a></li>
       </ul>
       <h2>Nichos sectoriales</h2>
@@ -900,6 +902,62 @@ seoRouter.get(
         <li><a href="/informes/nicho-seguridad-privada">Seguridad Privada en Mendoza</a></li>
       </ul>
       ${anios.length > 0 ? `<h2>Anuarios</h2><ul>${anuarioLinksHtml}</ul>` : ""}
+      ${fuenteDatosHtml()}
+    </main>
+  `.trim();
+
+    res.set("Content-Type", "text/html; charset=utf-8");
+    res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
+  }),
+);
+
+// "La red societaria de Mendoza" (en vivo): mismos datos que la página
+// (informeRed.ts), como HTML real para crawlers. Sin personas físicas.
+seoRouter.get(
+  "/informes/red-societaria",
+  asyncHandler(async (_req: Request, res: Response, next) => {
+    const base = leerIndexHtml();
+    if (!base) return next();
+    const d = await obtenerInformeRed();
+    if (!d) return next();
+
+    const n = (v: number) => Math.round(v).toLocaleString("es-AR");
+    const p = (v: number) => `${v.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
+    const c = d.cifras;
+    const crec = d.crecimientoIslaMayor;
+    const totalCrec = crec.acrecion + crec.fusion;
+    const actualizado = new Date(d.actualizadoEl).toLocaleDateString("es-AR", {
+      timeZone: "America/Argentina/Mendoza",
+    });
+    const title = "La red societaria de Mendoza, en vivo | INGcome";
+    const description = `Quién está conectado con quién entre las sociedades de Mendoza: ${n(c.islas)} islas, la mayor con ${n(c.islaMayor)} personas y sociedades. Datos del Boletín Oficial, actualizados cada noche.`;
+    const canonical = `${siteUrl()}/informes/red-societaria`;
+    const ranking = (titulo: string, filas: { sociedadId: string; nombre: string }[]) =>
+      `<h3>${escapeHtml(titulo)}</h3><ol>${filas
+        .map((f) => `<li><a href="/sociedad/${f.sociedadId}">${escapeHtml(f.nombre)}</a></li>`)
+        .join("")}</ol>`;
+
+    const contentHtml = `
+    <main>
+      <h1>La red societaria de Mendoza</h1>
+      <p>Quién está conectado con quién, en vivo. Actualizado el ${escapeHtml(actualizado)}.</p>
+      <h2>La red en cifras</h2>
+      <ul>
+        <li>${n(c.sociedades)} sociedades y ${n(c.personas)} personas, unidas por ${n(c.vinculos)} vínculos de socio o autoridad.</li>
+        <li>${n(c.islas)} islas: grupos conectados entre sí y sin ningún camino hacia los demás.</li>
+        <li>La isla mayor reúne ${n(c.islaMayor)} personas y sociedades (${p(100 * c.porcentajeIslaMayor)} de la red); dentro de ella, dos miembros están en promedio a ${n(c.distanciaPromedio / 2)} "apretones de manos".</li>
+        ${totalCrec > 0 ? `<li>${p((100 * crec.fusion) / totalCrec)} del crecimiento de la isla mayor vino de fusionarse con otras islas que ya existían.</li>` : ""}
+      </ul>
+      <h2>Islas según su tamaño</h2>
+      <table><thead><tr><th>Nodos</th><th>Islas</th></tr></thead>
+        <tbody>${d.tamanosIslas.map((t) => `<tr><td>${escapeHtml(t.rango)}</td><td>${n(t.islas)}</td></tr>`).join("")}</tbody></table>
+      <h2>Las islas más grandes</h2>
+      <ol>${d.islasGrandes.map((i) => `<li><a href="/sociedad/${i.sociedadId}">${escapeHtml(i.nombre)}</a>: ${n(i.nodos)} personas y sociedades</li>`).join("")}</ol>
+      <h2>Las sociedades más conectadas</h2>
+      ${ranking("Más vínculos", d.rankings.masVinculos)}
+      ${ranking("Puentes", d.rankings.puentes)}
+      ${ranking("Más centrales (PageRank)", d.rankings.centrales)}
+      <p>Por qué la red tiene esta forma: <a href="/informes/analisis-redes">El mapa oculto de las sociedades mendocinas</a> (análisis al 31/07/2026).</p>
       ${fuenteDatosHtml()}
     </main>
   `.trim();
@@ -2557,6 +2615,7 @@ seoRouter.get(
     <main>
       <h1>El mapa oculto de las sociedades mendocinas</h1>
       <p>Qué dice la teoría de grafos del registro societario</p>
+      <p><strong>Análisis al 31/07/2026.</strong> Las cifras de este estudio no se actualizan. Para ver la red de hoy: <a href="/informes/red-societaria">La red societaria de Mendoza, en vivo</a>.</p>
       <p>De todos los informes de esta serie, el único que no mira un rubro ni una variable: mira la forma del registro societario completo, tratado como lo que es -- un grafo de 62.201 vínculos, 19.563 sociedades y 33.694 personas -- y deja que esa forma, no una hipótesis previa, dicte los hallazgos.</p>
       <h2>Resumen ejecutivo</h2>
       <ul>
@@ -2591,7 +2650,7 @@ seoRouter.get(
       <p>El ranking está filtrado a personas: las sociedades con muchos socios aparecían como "puente" por pura estructura bipartita, sin ser intermediarias reales. No aparecen los nombres del informe de Domicilios Hub: el ranking por cantidad de sociedades y el ranking por posición estructural en el grafo no coinciden, porque miden cosas distintas. Nada de lo que aparece acá implica irregularidad: "puente estructural" describe una posición dentro de un grafo, no una conducta.</p>
       <h2>5.1 La red de cofundación de Embarca</h2>
       <table>
-        <thead><tr><th>Fundador (fuente pública)</th><th>En la base</th></tr></thead>
+        <thead><tr><th>Cofundador/a</th><th>En la base (profesión y rol)</th></tr></thead>
         <tbody>${FUNDADORES_EMBARCA.map((f) => `<tr><td>${escapeHtml(f.publico)}</td><td>${escapeHtml(f.enLaBase)}</td></tr>`).join("")}</tbody>
       </table>
       <p>El portfolio público de Embarca son 15 empresas; solo 1 cayó en el clúster que encontró la centralidad, y por coincidencia. Ningún fundador figura como socio en ninguna empresa de su propio portfolio: el equity que una aceleradora toma se transfiere después de la constitución, y esos actos casi no se publican (22 cesiones en 22.065 actos). El clúster no es el portfolio: es la red personal de cofundación de sus socios, con vehículos de sindicación de inversores en el centro.</p>
@@ -2711,6 +2770,7 @@ seoRouter.get(
       `  <url><loc>${siteUrl()}/informes/nicho-seguridad-privada</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/mujeres-fundadoras</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/actividades-clae</loc><lastmod>${hoy}</lastmod></url>`,
+      `  <url><loc>${siteUrl()}/informes/red-societaria</loc><lastmod>${hoy}</lastmod></url>`,
       `  <url><loc>${siteUrl()}/informes/analisis-redes</loc><lastmod>${hoy}</lastmod></url>`,
       ...anios.map(
         (a) =>

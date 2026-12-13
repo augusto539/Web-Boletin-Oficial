@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { DescargarIcon } from "../components/DescargarIcon";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { GraficoBarrasHorizontal } from "../components/GraficoBarrasHorizontal";
@@ -95,6 +96,21 @@ export default function InformeAnalisisRedes() {
           <p className="mt-3 text-sm text-carbon/50">
             Julio de 2026 · Fuente: Boletín Oficial de la Provincia de Mendoza (2017–2026)
           </p>
+          {/* Estudio fechado: sus cifras son las del análisis del 31/07/2026 y
+              no se recalculan. La versión que se actualiza sola es
+              /informes/red-societaria. */}
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-vino/20 bg-white px-5 py-3 text-sm">
+            <span className="rounded-full bg-vino/10 px-3 py-0.5 text-xs font-bold tracking-wider text-vino uppercase">
+              Análisis al 31/07/2026
+            </span>
+            <span className="text-carbon/70">
+              Las cifras de este estudio no se actualizan. Para ver la red de hoy:{" "}
+              <Link to="/informes/red-societaria" className="font-bold text-vino hover:underline">
+                La red societaria de Mendoza, en vivo
+              </Link>
+              .
+            </span>
+          </div>
         </Reveal>
 
         <Reveal delay={0.05}>
@@ -328,8 +344,8 @@ export default function InformeAnalisisRedes() {
               <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="text-xs tracking-wider text-carbon/50 uppercase">
                   <tr>
-                    <th className="py-2">Fundador (fuente pública)</th>
-                    <th className="py-2">En la base</th>
+                    <th className="py-2">Cofundador/a</th>
+                    <th className="py-2">En la base (profesión y rol)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -378,8 +394,7 @@ export default function InformeAnalisisRedes() {
               Las quince sociedades (Allen, Auquinco, Butaco, Calbuco, Collico, Kuar, Kuntur, Kunuk,
               Liuco, Nahuen, Nauco, Petrehué, Trancurá, Xetiu e Yelap Energía S.A.) se constituyeron
               en un lapso de tres meses de 2017 con el mismo directorio, los mismos síndicos y el
-              mismo domicilio. El informe fuente nombra a los tres directores titulares pero no a los
-              síndicos, que acá van identificados por su rol.
+              mismo domicilio. Directores y síndicos van identificados solo por su rol.
             </p>
           </div>
         </Reveal>

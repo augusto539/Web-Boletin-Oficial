@@ -103,3 +103,64 @@ export interface EntidadesNicho {
 export function obtenerEntidadesNicho(slug: string): Promise<EntidadesNicho> {
   return get(`/api/informes/nicho/${slug}`);
 }
+
+// "La red societaria de Mendoza" (en vivo): ver backend/src/informeRed.ts.
+// Solo sociedades con nombre; las personas, únicamente como cantidades.
+export interface FilaSociedadRed {
+  sociedadId: string;
+  nombre: string;
+  valor: number;
+}
+
+export interface InformeRed {
+  actualizadoEl: string;
+  cifras: {
+    sociedades: number;
+    personas: number;
+    vinculos: number;
+    islas: number;
+    islaMayor: number;
+    /** Fracción 0..1. */
+    porcentajeIslaMayor: number;
+    distanciaPromedio: number;
+    diametro: number;
+    personasEnVariasSociedades: number;
+    comunidades: number;
+    comunidadesEnIslaMayor: number;
+  };
+  tamanosIslas: { rango: string; islas: number }[];
+  islaMayorPorAnio: { anio: number; tamano: number; porcentajeRed: number; nodosQueYaExistian: number }[];
+  crecimientoIslaMayor: { acrecion: number; fusion: number };
+  islasGrandes: {
+    puesto: number;
+    sociedadId: string;
+    nombre: string;
+    nodos: number;
+    /** YYYY-MM */
+    desde: string;
+    acrecion: number;
+    fusion: number;
+  }[];
+  concentracionPorAnio: {
+    anio: number;
+    debutantes: number;
+    repetidores: number;
+    porcentaje2oMas: number;
+    porcentaje3oMas: number;
+    porcentaje6oMas: number;
+    miembrosPorConstitucion: number | null;
+  }[];
+  rankings: { masVinculos: FilaSociedadRed[]; puentes: FilaSociedadRed[]; centrales: FilaSociedadRed[] };
+  comunidadesMayores: {
+    nodos: number;
+    sociedades: number;
+    personas: number;
+    sociedadesConActividad: number;
+    sociedadReferencia: { sociedadId: string; nombre: string } | null;
+    actividades: { nombre: string; sociedades: number }[];
+  }[];
+}
+
+export function obtenerInformeRed(): Promise<InformeRed> {
+  return get("/api/informes/red-societaria");
+}

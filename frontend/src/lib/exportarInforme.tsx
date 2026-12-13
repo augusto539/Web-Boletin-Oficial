@@ -1,6 +1,7 @@
 import { pdf } from "@react-pdf/renderer";
 import { InformeActividadesClaePDF } from "../components/pdf/InformeActividadesClaePDF";
 import { InformeAnalisisRedesPDF } from "../components/pdf/InformeAnalisisRedesPDF";
+import { InformeRedSocietariaPDF } from "../components/pdf/InformeRedSocietariaPDF";
 import { InformeAnuarioPDF } from "../components/pdf/InformeAnuarioPDF";
 import { InformeDepartamentosPDF } from "../components/pdf/InformeDepartamentosPDF";
 import { InformeNichoCannabisPDF } from "../components/pdf/InformeNichoCannabisPDF";
@@ -18,7 +19,7 @@ import { InformeNichoAgenciasViajesPDF } from "../components/pdf/InformeNichoAge
 import { InformeNichoSeguridadPrivadaPDF } from "../components/pdf/InformeNichoSeguridadPrivadaPDF";
 import { InformeNichoServiciosProfesionalesPDF } from "../components/pdf/InformeNichoServiciosProfesionalesPDF";
 import { InformeNichoSoftwarePDF } from "../components/pdf/InformeNichoSoftwarePDF";
-import type { Anuario, DepartamentoActivo, EntidadNicho } from "./informesApi";
+import type { Anuario, DepartamentoActivo, EntidadNicho, InformeRed } from "./informesApi";
 
 // Duplicado a propósito (no importado de exportarFicha.tsx): ese módulo se
 // carga con await import() dinámico desde Sociedad.tsx/Persona.tsx
@@ -138,6 +139,11 @@ export async function exportarMujeresFundadorasPDF() {
 export async function exportarActividadesClaePDF() {
   const blob = await pdf(<InformeActividadesClaePDF />).toBlob();
   descargarBlob(blob, "actividades-clae-en-mendoza.pdf");
+}
+
+export async function exportarRedSocietariaPDF(datos: InformeRed) {
+  const blob = await pdf(<InformeRedSocietariaPDF d={datos} />).toBlob();
+  descargarBlob(blob, `red-societaria-mendoza-${datos.actualizadoEl.slice(0, 10)}.pdf`);
 }
 
 export async function exportarAnalisisRedesPDF() {
