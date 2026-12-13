@@ -6,7 +6,11 @@ import { pool } from "./auth.js";
 import { recalcularInformes } from "./informes.js";
 import { cancelarMailProgramado, enviarMailPersonalizado } from "./mail.js";
 import { sincronizarMailsProgramados } from "./mailsProgramados.js";
-import { obtenerMetricasRedAdmin, recalcularMetricasRed } from "./redMetricasDb.js";
+import {
+  obtenerMetricasRedAdmin,
+  recalcularMetricasRed,
+  recalcularMetricasRedEnSegundoPlano,
+} from "./redMetricasDb.js";
 import { procesarNotificaciones } from "./notificaciones.js";
 
 // Todas las rutas de acá abajo ya pasaron por requireAdmin() (ver server.ts),
@@ -571,6 +575,9 @@ adminRouter.patch(
       [oculta, req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: "Sociedad no encontrada." });
+    // Ocultar/desocultar cambia la red: las métricas de los vecinos y los
+    // percentiles de todos (ver redMetricasDb.ts).
+    recalcularMetricasRedEnSegundoPlano(`sociedad ${rows[0].id} oculta=${rows[0].oculta}`);
     return res.json({ sociedad: rows[0] });
   }),
 );
@@ -643,6 +650,9 @@ adminRouter.patch(
       [oculta, req.params.id],
     );
     if (!rows[0]) return res.status(404).json({ error: "Persona no encontrada." });
+    // Ocultar/desocultar cambia la red: las métricas de los vecinos y los
+    // percentiles de todos (ver redMetricasDb.ts).
+    recalcularMetricasRedEnSegundoPlano(`persona ${rows[0].id} oculta=${rows[0].oculta}`);
     return res.json({ persona: rows[0] });
   }),
 );

@@ -11,9 +11,10 @@ import {
   siNo,
   SIN_DATO,
 } from "../../lib/format";
-import type { Sociedad } from "../../lib/queries";
+import type { MetricasRed, Sociedad } from "../../lib/queries";
 import type { ActoAgrupado, VinculoAgrupado } from "../../pages/Sociedad";
 import { estilosPDF as e } from "./estilosPDF";
+import { PosicionEnRedPDF } from "./PosicionEnRedPDF";
 
 function Campo({ etiqueta, valor, ancho }: { etiqueta: string; valor: string; ancho?: boolean }) {
   return (
@@ -28,10 +29,12 @@ export function FichaSociedadPDF({
   sociedad,
   vinculos,
   actos,
+  metricasRed,
 }: {
   sociedad: Sociedad;
   vinculos: VinculoAgrupado[];
   actos: ActoAgrupado[];
+  metricasRed?: MetricasRed | null;
 }) {
   return (
     <Document title={`INGcome — ${sociedad.nombre}`}>
@@ -126,6 +129,8 @@ export function FichaSociedadPDF({
             </View>
           )}
         </View>
+
+        {metricasRed && <PosicionEnRedPDF tipo="sociedad" metricas={metricasRed} />}
 
         <View style={e.seccion}>
           <Text style={e.tituloSeccion}>Historial de actos</Text>

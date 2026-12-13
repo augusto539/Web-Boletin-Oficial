@@ -35,6 +35,10 @@ export interface MetricasNodo {
   intermediacion: number; // betweenness normalizada (0..1)
   kcore: number;
   comunidad: number; // Louvain
+  // Fracción (0..1) de los nodos del mismo tipo con un valor estrictamente
+  // menor: 0,92 = "más que el 92 % de las sociedades". Para las fichas.
+  percentilGrado: number;
+  percentilIntermediacion: number;
 }
 
 export interface MetricasGlobales {
@@ -161,6 +165,24 @@ async function intermediacion(
   const escala = n > 2 ? 1 / ((n - 1) * (n - 2)) : 0;
   for (let i = 0; i < n; i++) cb[i] *= escala;
   return cb;
+}
+
+// percentil = cuántos del grupo tienen un valor estrictamente menor, sobre
+// el total. Con empates (el 80 % de las personas tiene grado 1) todos los
+// empatados reciben el mismo percentil, el más bajo.
+function asignarPercentil(
+  grupo: MetricasNodo[],
+  valor: (x: MetricasNodo) => number,
+  asignar: (x: MetricasNodo, p: number) => void,
+): void {
+  const total = grupo.length;
+  if (total === 0) return;
+  const ordenados = [...grupo].sort((a, b) => valor(a) - valor(b));
+  let menores = 0;
+  for (let i = 0; i < total; i++) {
+    if (i > 0 && valor(ordenados[i]) !== valor(ordenados[i - 1])) menores = i;
+    asignar(ordenados[i], menores / total);
+  }
 }
 
 export async function calcularMetricasRed(aristas: Array<[string, string]>): Promise<ResultadoRed> {
@@ -324,7 +346,14 @@ export async function calcularMetricasRed(aristas: Array<[string, string]>): Pro
     intermediacion: bcArr[i],
     kcore: kcore[i],
     comunidad: lv.communities[id] ?? -1,
+    percentilGrado: 0,
+    percentilIntermediacion: 0,
   }));
+  for (const tipo of ["persona", "sociedad"] as const) {
+    const delTipo = nodos.filter((x) => x.tipo === tipo);
+    asignarPercentil(delTipo, (x) => x.grado, (x, p) => (x.percentilGrado = p));
+    asignarPercentil(delTipo, (x) => x.intermediacion, (x, p) => (x.percentilIntermediacion = p));
+  }
 
   const personas = nodos.filter((x) => x.tipo === "persona");
   const gigante = nodos.filter((x) => x.componente === 0);

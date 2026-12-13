@@ -9,9 +9,10 @@ import {
   porcentaje,
   SIN_DATO,
 } from "../../lib/format";
-import type { PersonaFisica } from "../../lib/queries";
+import type { MetricasRed, PersonaFisica } from "../../lib/queries";
 import type { SociedadAgrupada } from "../../pages/Persona";
 import { estilosPDF as e } from "./estilosPDF";
+import { PosicionEnRedPDF } from "./PosicionEnRedPDF";
 
 function Campo({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
@@ -25,9 +26,11 @@ function Campo({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 export function FichaPersonaPDF({
   persona,
   sociedades,
+  metricasRed,
 }: {
   persona: PersonaFisica;
   sociedades: SociedadAgrupada[];
+  metricasRed?: MetricasRed | null;
 }) {
   return (
     <Document title={`INGcome — ${persona.nombre}`}>
@@ -97,6 +100,8 @@ export function FichaPersonaPDF({
             </View>
           )}
         </View>
+
+        {metricasRed && <PosicionEnRedPDF tipo="persona" metricas={metricasRed} />}
 
         <View style={e.piePagina} fixed>
           <Text>INGcome Consultora — ingcome.com.ar</Text>

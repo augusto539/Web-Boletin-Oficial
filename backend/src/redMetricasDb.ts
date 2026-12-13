@@ -22,6 +22,7 @@ const SQL_ARISTAS = `
 `;
 
 let corriendo: Promise<RecalculoRed> | null = null;
+let siguiente: Promise<RecalculoRed> | null = null;
 
 export interface RecalculoRed {
   calculadoEl: string;
@@ -29,15 +30,37 @@ export interface RecalculoRed {
   globales: MetricasGlobales;
 }
 
-// Si ya hay un cálculo en curso (cron y botón a la vez), se devuelve ese
-// mismo en vez de arrancar otro.
+// Nunca corren dos cálculos a la vez. Si se pide uno mientras otro está en
+// curso, se encola UNO más para cuando termine (y los pedidos siguientes se
+// suman a ese): el que está corriendo pudo haber leído las aristas antes del
+// cambio que motivó el pedido -- p. ej. ocultar una persona --, así que
+// devolverlo a él dejaría las métricas desactualizadas.
 export function recalcularMetricasRed(): Promise<RecalculoRed> {
   if (!corriendo) {
     corriendo = recalcular().finally(() => {
       corriendo = null;
     });
+    return corriendo;
   }
-  return corriendo;
+  if (!siguiente) {
+    siguiente = corriendo
+      .catch(() => undefined)
+      .then(() => {
+        siguiente = null;
+        return recalcularMetricasRed();
+      });
+  }
+  return siguiente;
+}
+
+// Para los endpoints que ocultan/desocultan: el cambio altera la red (el
+// grupo de los vecinos, los percentiles de todos), así que se recalcula ya y
+// no recién a la noche. No se espera el resultado: la respuesta al admin no
+// depende de esto, y un error queda en el log.
+export function recalcularMetricasRedEnSegundoPlano(motivo: string): void {
+  recalcularMetricasRed().catch((err) =>
+    console.error(`[red] error en el recálculo (${motivo}):`, err),
+  );
 }
 
 async function recalcular(): Promise<RecalculoRed> {
@@ -53,9 +76,10 @@ async function recalcular(): Promise<RecalculoRed> {
     const nodos = resultado.nodos;
     await cliente.query(
       `INSERT INTO red_metricas_nodo
-         (tipo, entidad_id, grado, componente, tamano_componente, pagerank, intermediacion, kcore, comunidad)
+         (tipo, entidad_id, grado, componente, tamano_componente, pagerank, intermediacion, kcore, comunidad,
+          percentil_grado, percentil_intermediacion)
        SELECT * FROM unnest($1::text[], $2::bigint[], $3::int[], $4::int[], $5::int[],
-                            $6::float8[], $7::float8[], $8::int[], $9::int[])`,
+                            $6::float8[], $7::float8[], $8::int[], $9::int[], $10::float8[], $11::float8[])`,
       [
         nodos.map((x) => x.tipo),
         nodos.map((x) => x.entidadId),
@@ -66,6 +90,8 @@ async function recalcular(): Promise<RecalculoRed> {
         nodos.map((x) => x.intermediacion),
         nodos.map((x) => x.kcore),
         nodos.map((x) => x.comunidad),
+        nodos.map((x) => x.percentilGrado),
+        nodos.map((x) => x.percentilIntermediacion),
       ],
     );
     const { rows: g } = await cliente.query<{ calculado_el: Date }>(

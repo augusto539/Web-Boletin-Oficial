@@ -5,6 +5,7 @@ import { BotonNotificarme } from "../components/BotonNotificarme";
 import { CargarAlVerse } from "../components/CargarAlVerse";
 import { DescargarFicha } from "../components/DescargarFicha";
 import { FlechaIcon } from "../components/FlechaIcon";
+import { PosicionEnRed } from "../components/PosicionEnRed";
 import { Reveal } from "../components/Reveal";
 import { SearchBox } from "../components/SearchBox";
 import { registrarDescarga } from "../lib/descargasApi";
@@ -192,6 +193,7 @@ export default function Persona() {
                 <GrafoPersona personaId={persona.id} nombre={persona.nombre} />
               </Suspense>
             </CargarAlVerse>
+            <PosicionEnRed tipo="persona" id={persona.id} />
           </section>
         </Reveal>
       </div>

@@ -676,3 +676,44 @@ export interface DataEstadisticasLanding {
   allActos: { totalCount: number };
   allBoletines: { nodes: Array<{ fecha: string }> };
 }
+
+// Bloque "Posición en la red" de las fichas. Las métricas se calculan cada
+// noche (y al ocultar/desocultar una entidad) en el backend: ver
+// backend/src/redMetricas.ts y db/migrations/051_metricas_red.sql.
+const CAMPOS_METRICAS_RED = `
+  nodes {
+    grado
+    tamanoComponente
+    enIslaGigante
+    percentilGrado
+    percentilIntermediacion
+  }
+`;
+
+export const METRICAS_RED_SOCIEDAD = gql`
+  query MetricasRedSociedad($id: BigInt!) {
+    metricasRedDeSociedad(sociedadId: $id) { ${CAMPOS_METRICAS_RED} }
+  }
+`;
+
+export const METRICAS_RED_PERSONA = gql`
+  query MetricasRedPersona($id: BigInt!) {
+    metricasRedDePersona(personaId: $id) { ${CAMPOS_METRICAS_RED} }
+  }
+`;
+
+export interface MetricasRed {
+  grado: number;
+  tamanoComponente: number;
+  enIslaGigante: boolean;
+  percentilGrado: number;
+  percentilIntermediacion: number;
+}
+
+export interface DataMetricasRedSociedad {
+  metricasRedDeSociedad: { nodes: MetricasRed[] };
+}
+
+export interface DataMetricasRedPersona {
+  metricasRedDePersona: { nodes: MetricasRed[] };
+}

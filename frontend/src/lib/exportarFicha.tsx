@@ -5,6 +5,7 @@ import { FichaSociedadPDF } from "../components/pdf/FichaSociedadPDF";
 import type { SociedadAgrupada } from "../pages/Persona";
 import type { ActoAgrupado, VinculoAgrupado } from "../pages/Sociedad";
 import { cuit as formatCuit, dato, fecha, formatDomicilio, listaConY, moneda, porcentaje, siNo } from "./format";
+import { obtenerMetricasRed } from "./posicionEnRed";
 import type { PersonaFisica, Sociedad } from "./queries";
 
 // Mismo criterio que el resto del sitio para nombres de archivo (ver
@@ -50,14 +51,23 @@ export async function exportarSociedadPDF(
   vinculos: VinculoAgrupado[],
   actos: ActoAgrupado[],
 ) {
+  const metricasRed = await obtenerMetricasRed("sociedad", sociedad.id);
   const blob = await pdf(
-    <FichaSociedadPDF sociedad={sociedad} vinculos={vinculos} actos={actos} />,
+    <FichaSociedadPDF
+      sociedad={sociedad}
+      vinculos={vinculos}
+      actos={actos}
+      metricasRed={metricasRed}
+    />,
   ).toBlob();
   descargarBlob(blob, `${slug(sociedad.nombre) || "sociedad"}.pdf`);
 }
 
 export async function exportarPersonaPDF(persona: PersonaFisica, sociedades: SociedadAgrupada[]) {
-  const blob = await pdf(<FichaPersonaPDF persona={persona} sociedades={sociedades} />).toBlob();
+  const metricasRed = await obtenerMetricasRed("persona", persona.id);
+  const blob = await pdf(
+    <FichaPersonaPDF persona={persona} sociedades={sociedades} metricasRed={metricasRed} />,
+  ).toBlob();
   descargarBlob(blob, `${slug(persona.nombre) || "persona"}.pdf`);
 }
 
