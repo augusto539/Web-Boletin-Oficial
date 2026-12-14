@@ -10,8 +10,8 @@ import { obtenerInformeRed } from "./informeRed.js";
 // Precómputo de /informes (ver docs/pendientes.md). A diferencia del resto
 // del schema (que carga el pipeline Python externo), estas dos tablas las
 // escribe únicamente este módulo — job diario (ver cron en server.ts) +
-// botón manual en el panel admin (POST /api/admin/informes/recalcular en
-// admin.ts). Sin funciones SQL nuevas a propósito: es más simple hacer el
+// botón manual en el panel admin (POST /api/admin/procesos/informes/ejecutar,
+// ver procesos.ts). Sin funciones SQL nuevas a propósito: es más simple hacer el
 // cálculo acá que armar una función SQL compleja para algo que corre una
 // vez al día.
 //

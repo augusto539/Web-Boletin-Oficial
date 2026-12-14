@@ -26,6 +26,7 @@ import { informesPublicoRouter, recalcularInformes } from "./informes.js";
 import { informesNichoRouter } from "./informesNicho.js";
 import { leadsRouter } from "./leads.js";
 import { notificacionesRouter, procesarNotificaciones } from "./notificaciones.js";
+import { cargarProcesos, procesoActivo, procesosRouter } from "./procesos.js";
 import { seoRouter } from "./seo.js";
 import { solicitudesInformeRouter } from "./solicitudesInforme.js";
 
@@ -123,6 +124,7 @@ app.use("/graphql", limitadorGraphql);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", requireAdmin(), adminRouter);
 app.use("/api/admin", requireAdmin(), configuracionAdminRouter);
+app.use("/api/admin", requireAdmin(), procesosRouter);
 app.use("/api/configuracion", configuracionPublicaRouter);
 app.use("/api/leads", leadsRouter);
 app.use("/api/solicitudes-informe", solicitudesInformeRouter);
@@ -213,17 +215,22 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 await cargarConfiguracion();
+// Interruptores de los procesos automáticos (ver procesos.ts): cada cron de
+// abajo consulta procesoActivo() antes de correr, así se pueden pausar desde
+// el panel admin sin tocar el código. Si falla la lectura, quedan activos.
+await cargarProcesos().catch((err) => console.error("[procesos] error al cargar los interruptores:", err));
 
 // Precómputo de /informes: una vez al arrancar (no bloquea el arranque si
 // falla — un error acá no debería tirar abajo todo el servidor) + una vez
 // por día, 10:30 UTC (07:30 Mendoza): una hora después del timer del job
 // diario (09:30 UTC, ver repo job-diario-boletin-oficial), así los informes
 // muestran el boletín de esa misma mañana. Si el job se demora más de una
-// hora, el boletín entra en el recálculo del día siguiente. El botón manual en el panel admin (POST
-// /api/admin/informes/recalcular, ver admin.ts) cubre el caso de querer
-// forzarlo antes del próximo horario.
+// hora, el boletín entra en el recálculo del día siguiente. El recálculo al
+// arrancar corre aunque el proceso esté pausado (lo pausado es el horario).
+// Para forzarlo antes: tabla de procesos del panel admin (procesos.ts).
 recalcularInformes().catch((err) => console.error("[informes] error en el recálculo inicial:", err));
 cron.schedule("30 10 * * *", () => {
+  if (!procesoActivo("informes")) return console.log("[informes] recálculo diario pausado desde el panel");
   recalcularInformes().catch((err) => console.error("[informes] error en el recálculo diario:", err));
 });
 
@@ -234,6 +241,7 @@ cron.schedule("30 10 * * *", () => {
 // ese momento. Corre una hora después del timer del job (09:30 UTC) y barre los
 // boletines de los últimos días; re-procesar no manda nada dos veces.
 cron.schedule("30 10 * * *", () => {
+  if (!procesoActivo("notificaciones")) return console.log("[notificaciones] respaldo pausado desde el panel");
   procesarNotificaciones().catch((err) =>
     console.error("[notificaciones] error en la corrida de respaldo:", err),
   );
@@ -242,6 +250,7 @@ cron.schedule("30 10 * * *", () => {
 // Reconcilia los mails programados desde el panel de admin: pregunta a Resend
 // qué pasó con los que ya debieron salir y avisa por mail si alguno falló.
 cron.schedule("*/10 * * * *", () => {
+  if (!procesoActivo("mails")) return;
   sincronizarMailsProgramados().catch((err) =>
     console.error("[mails programados] error en la sincronización:", err),
   );
@@ -249,9 +258,11 @@ cron.schedule("*/10 * * * *", () => {
 
 // Métricas de red (teoría de grafos) para el panel de admin. 10:45 UTC
 // (07:45 Mendoza), un rato después del recálculo de informes para no
-// solaparse con él en una VM de 1 CPU: la red ya tiene el boletín del día. Al arrancar solo se calculan si nunca se calcularon.
+// solaparse con él en una VM de 1 CPU: la red ya tiene el boletín del día.
+// Al arrancar solo se calculan si nunca se calcularon.
 calcularMetricasRedSiFaltan().catch((err) => console.error("[red] error en el cálculo inicial:", err));
 cron.schedule("45 10 * * *", () => {
+  if (!procesoActivo("red")) return console.log("[red] recálculo diario pausado desde el panel");
   recalcularMetricasRed().catch((err) => console.error("[red] error en el recálculo diario:", err));
 });
 

@@ -7,7 +7,9 @@ import {
   alternarAdminUsuario,
   alternarOcultaPersona,
   alternarOcultaSociedad,
+  cambiarProcesoAdmin,
   cancelarMailProgramadoAdmin,
+  ejecutarProcesoAdmin,
   enviarMailPersonalizadoAdmin,
   type FilaRankingRed,
   type MailProgramado,
@@ -16,23 +18,23 @@ import {
   recalcularMetricasRedAdmin,
   obtenerMailsProgramadosAdmin,
   programarMailAdmin,
-  lanzarJobDiarioAdmin,
   obtenerConfiguracionAdmin,
   obtenerEstadisticasAdmin,
   obtenerGastoAnthropicAdmin,
   obtenerLeadsAdmin,
   obtenerPersonasAdmin,
+  obtenerProcesosAdmin,
   obtenerSociedadesAdmin,
   obtenerSociosJuridicosAdmin,
   obtenerSolicitudesInformeAdmin,
   obtenerUsuariosAdmin,
-  recalcularInformesAdmin,
   vincularSocioJuridico,
   type EstadisticasAdmin,
   type EvolucionAdmin,
   type GastoAnthropic,
   type LeadAdmin,
   type PersonaAdmin,
+  type ProcesoAdmin,
   type SociedadAdmin,
   type SocioJuridicoGrupo,
   type SolicitudInformeAdmin,
@@ -548,7 +550,7 @@ function Toggle({
       }`}
     >
       <span
-        className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+        className={`absolute top-1 left-0 h-6 w-6 rounded-full bg-white shadow transition-transform ${
           activo ? "translate-x-7" : "translate-x-1"
         }`}
       />
@@ -559,12 +561,6 @@ function Toggle({
 function TabConfiguracion() {
   const [modoSoloAdmin, setModoSoloAdmin] = useState<boolean | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const [recalculando, setRecalculando] = useState(false);
-  const [resultadoRecalculo, setResultadoRecalculo] = useState<string | null>(
-    null,
-  );
-  const [lanzandoJob, setLanzandoJob] = useState(false);
-  const [resultadoJob, setResultadoJob] = useState<string | null>(null);
 
   useEffect(() => {
     obtenerConfiguracionAdmin()
@@ -580,32 +576,6 @@ function TabConfiguracion() {
     actualizarModoSoloAdmin(nuevoValor)
       .catch(() => setModoSoloAdmin(!nuevoValor))
       .finally(() => setGuardando(false));
-  }
-
-  function alRecalcularInformes() {
-    setRecalculando(true);
-    setResultadoRecalculo(null);
-    recalcularInformesAdmin()
-      .then((r) =>
-        setResultadoRecalculo(
-          `Listo: ${r.departamentos} departamentos, ${r.anios} años, ${r.departamentosPorAnio} filas de serie histórica.`,
-        ),
-      )
-      .catch(() => setResultadoRecalculo("Hubo un error, probá de nuevo."))
-      .finally(() => setRecalculando(false));
-  }
-
-  function alLanzarJob() {
-    setLanzandoJob(true);
-    setResultadoJob(null);
-    lanzarJobDiarioAdmin()
-      .then(() =>
-        setResultadoJob(
-          "Disparado. Tarda unos minutos -- revisá los logs por SSH o esperá el mail de resultado.",
-        ),
-      )
-      .catch(() => setResultadoJob("Hubo un error, probá de nuevo."))
-      .finally(() => setLanzandoJob(false));
   }
 
   return (
@@ -628,57 +598,141 @@ function TabConfiguracion() {
         </div>
       </div>
 
-      <div className="rounded-3xl bg-white p-7">
-        <div className="flex items-center justify-between gap-6">
-          <div>
-            <p className="font-bold">Informes</p>
-            <p className="mt-1.5 max-w-xl text-sm text-carbon/60">
-              Los datos de "/informes" se recalculan solos todos los días. Usá
-              esto para forzar el recálculo ahora (ej. después de una carga
-              grande de datos).
-            </p>
-            {resultadoRecalculo && (
-              <p className="mt-2 text-sm font-bold text-vino">
-                {resultadoRecalculo}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={alRecalcularInformes}
-            disabled={recalculando}
-            className="shrink-0 cursor-pointer rounded-full bg-vino px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-vino-oscuro disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {recalculando ? "Recalculando…" : "Recalcular ahora"}
-          </button>
-        </div>
-      </div>
+      <TablaProcesos />
+    </div>
+  );
+}
 
-      <div className="rounded-3xl bg-white p-7">
-        <div className="flex items-center justify-between gap-6">
-          <div>
-            <p className="font-bold">Job diario</p>
-            <p className="mt-1.5 max-w-xl text-sm text-carbon/60">
-              Descarga y procesa el boletín del día (repo aparte, corre en el
-              servidor). Se dispara solo de lunes a viernes a las 6:30. Usá
-              esto para lanzarlo a mano ahora (ej. si se perdió una corrida).
-            </p>
-            {resultadoJob && (
-              <p className="mt-2 text-sm font-bold text-vino">
-                {resultadoJob}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={alLanzarJob}
-            disabled={lanzandoJob}
-            className="shrink-0 cursor-pointer rounded-full bg-vino px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-vino-oscuro disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {lanzandoJob ? "Lanzando…" : "Lanzar ahora"}
-          </button>
+// Procesos automáticos del servidor (ver backend/src/procesos.ts). El
+// interruptor pausa solo el horario automático: "Ejecutar" funciona igual
+// con el proceso pausado.
+function TablaProcesos() {
+  const [procesos, setProcesos] = useState<ProcesoAdmin[] | null>(null);
+  const [error, setError] = useState(false);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [mensajes, setMensajes] = useState<
+    Record<string, { texto: string; error: boolean }>
+  >({});
+
+  useEffect(() => {
+    obtenerProcesosAdmin()
+      .then((d) => setProcesos(d.procesos))
+      .catch(() => setError(true));
+  }, []);
+
+  function avisar(id: string, texto: string, esError: boolean) {
+    setMensajes((m) => ({ ...m, [id]: { texto, error: esError } }));
+  }
+
+  function alEjecutar(p: ProcesoAdmin) {
+    setOcupado(p.id);
+    avisar(p.id, "", false);
+    ejecutarProcesoAdmin(p.id)
+      .then((r) => avisar(p.id, r.mensaje, false))
+      .catch((e: Error) => avisar(p.id, e.message, true))
+      .finally(() => setOcupado(null));
+  }
+
+  function alAlternar(p: ProcesoAdmin) {
+    if (p.activo === null) return;
+    setOcupado(p.id);
+    cambiarProcesoAdmin(p.id, !p.activo)
+      .then((d) => {
+        setProcesos(d.procesos);
+        avisar(
+          p.id,
+          p.activo
+            ? "Pausado: no va a correr solo hasta que lo reactives."
+            : "Reactivado: vuelve a correr en su horario.",
+          false,
+        );
+      })
+      .catch((e: Error) => avisar(p.id, e.message, true))
+      .finally(() => setOcupado(null));
+  }
+
+  return (
+    <div className="rounded-3xl bg-white p-7">
+      <p className="font-bold">Procesos automáticos</p>
+      <p className="mt-1.5 max-w-2xl text-sm text-carbon/60">
+        Lo que el servidor corre solo, en hora de Mendoza. El interruptor pausa
+        el horario automático hasta que lo vuelvas a activar; "Ejecutar" lo
+        corre ahora aunque esté pausado.
+      </p>
+      {error && (
+        <p className="mt-4 text-sm font-bold text-red-600">
+          No se pudieron cargar los procesos.
+        </p>
+      )}
+      {procesos && (
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-widest text-carbon/50">
+              <tr>
+                <th className="pb-2 pr-4">Nombre</th>
+                <th className="pb-2 pr-4">Cuándo</th>
+                <th className="pb-2 pr-4">Detalle</th>
+                <th className="pb-2 pr-4" />
+                <th className="pb-2 text-right">Activo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {procesos.map((p) => {
+                const msj = mensajes[p.id];
+                return (
+                  <tr key={p.id} className="border-t border-carbon/10 align-top">
+                    <td className="py-3 pr-4 font-bold">
+                      {p.nombre}
+                      {p.activo === false && (
+                        <span className="mt-1 block w-fit rounded-full bg-carbon/10 px-2 py-0.5 text-xs font-bold text-carbon/60">
+                          Pausado
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">{p.cuando}</td>
+                    <td className="py-3 pr-4 text-carbon/70">
+                      {p.detalle}
+                      {msj?.texto && (
+                        <span
+                          className={`mt-1.5 block font-bold ${msj.error ? "text-red-600" : "text-vino"}`}
+                        >
+                          {msj.texto}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <button
+                        type="button"
+                        onClick={() => alEjecutar(p)}
+                        disabled={ocupado !== null}
+                        className="cursor-pointer rounded-full bg-vino px-4 py-2 text-sm font-bold whitespace-nowrap text-white transition-colors hover:bg-vino-oscuro disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {ocupado === p.id ? "Ejecutando…" : "Ejecutar"}
+                      </button>
+                    </td>
+                    <td className="py-3 text-right">
+                      <span
+                        className="inline-block"
+                        title={
+                          p.activo === null
+                            ? "No disponible en este entorno"
+                            : undefined
+                        }
+                      >
+                        <Toggle
+                          activo={p.activo ?? false}
+                          disabled={p.activo === null || ocupado !== null}
+                          onClick={() => alAlternar(p)}
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </div>
+      )}
     </div>
   );
 }
