@@ -823,7 +823,7 @@ Pedidos de informes nuevos hechos desde /informes (texto libre y mail opcional).
 
 ### Informes precalculados
 
-Agregados que recalcula el backend (cron diario 04:00 UTC y botón del panel admin) para que /informes cargue al instante.
+Agregados que recalcula el backend (cron diario 10:30 UTC y botón del panel admin) para que /informes cargue al instante.
 
 #### `informe_anuario` · 10 filas
 

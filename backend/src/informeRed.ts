@@ -9,7 +9,7 @@
 // las islas y las comunidades se nombran por SOCIEDADES visibles.
 //
 // Caché: la parte pesada (agregados) se arma una vez por cálculo de la red y
-// se reusa hasta el siguiente (de noche, o al ocultar/desocultar). Los
+// se reusa hasta el siguiente (cada mañana, o al ocultar/desocultar). Los
 // nombres de sociedades se buscan en cada pedido filtrando las ocultas, así
 // que una sociedad que se oculta desaparece del informe en el acto.
 import { pool } from "./auth.js";

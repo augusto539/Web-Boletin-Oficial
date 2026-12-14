@@ -216,11 +216,14 @@ await cargarConfiguracion();
 
 // Precómputo de /informes: una vez al arrancar (no bloquea el arranque si
 // falla — un error acá no debería tirar abajo todo el servidor) + una vez
-// por día. El botón manual en el panel admin (POST
+// por día, 10:30 UTC (07:30 Mendoza): una hora después del timer del job
+// diario (09:30 UTC, ver repo job-diario-boletin-oficial), así los informes
+// muestran el boletín de esa misma mañana. Si el job se demora más de una
+// hora, el boletín entra en el recálculo del día siguiente. El botón manual en el panel admin (POST
 // /api/admin/informes/recalcular, ver admin.ts) cubre el caso de querer
 // forzarlo antes del próximo horario.
 recalcularInformes().catch((err) => console.error("[informes] error en el recálculo inicial:", err));
-cron.schedule("0 4 * * *", () => {
+cron.schedule("30 10 * * *", () => {
   recalcularInformes().catch((err) => console.error("[informes] error en el recálculo diario:", err));
 });
 
@@ -228,9 +231,9 @@ cron.schedule("0 4 * * *", () => {
 // normal es que el job diario dispare POST /api/notificaciones/procesar
 // apenas termina de cargar (ver notificaciones.ts). Esto cubre el caso de
 // que ese POST se pierda — típicamente, el backend reiniciándose justo en
-// ese momento. Corre una hora después del timer del job (15:30) y barre los
+// ese momento. Corre una hora después del timer del job (09:30 UTC) y barre los
 // boletines de los últimos días; re-procesar no manda nada dos veces.
-cron.schedule("30 16 * * *", () => {
+cron.schedule("30 10 * * *", () => {
   procesarNotificaciones().catch((err) =>
     console.error("[notificaciones] error en la corrida de respaldo:", err),
   );
@@ -244,11 +247,11 @@ cron.schedule("*/10 * * * *", () => {
   );
 });
 
-// Métricas de red (teoría de grafos) para el panel de admin. 04:15 UTC,
-// después del recálculo de informes: la red ya tiene los boletines del día
-// anterior. Al arrancar solo se calculan si nunca se calcularon.
+// Métricas de red (teoría de grafos) para el panel de admin. 10:45 UTC
+// (07:45 Mendoza), un rato después del recálculo de informes para no
+// solaparse con él en una VM de 1 CPU: la red ya tiene el boletín del día. Al arrancar solo se calculan si nunca se calcularon.
 calcularMetricasRedSiFaltan().catch((err) => console.error("[red] error en el cálculo inicial:", err));
-cron.schedule("15 4 * * *", () => {
+cron.schedule("45 10 * * *", () => {
   recalcularMetricasRed().catch((err) => console.error("[red] error en el recálculo diario:", err));
 });
 

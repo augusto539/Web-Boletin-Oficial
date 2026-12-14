@@ -152,7 +152,7 @@ function CategoriaEstadisticas({
 }
 
 // ── Red societaria (métricas de teoría de grafos) ────────────────────────
-// Cifras calculadas de noche por el backend (ver backend/src/redMetricas.ts).
+// Cifras calculadas cada mañana por el backend (ver backend/src/redMetricas.ts).
 // La red: personas y sociedades unidas por vínculos de socio/autoridad, sin
 // escribanos ni socios jurídicos sin resolver, solo entidades visibles.
 
@@ -660,7 +660,7 @@ function TabConfiguracion() {
             <p className="font-bold">Job diario</p>
             <p className="mt-1.5 max-w-xl text-sm text-carbon/60">
               Descarga y procesa el boletín del día (repo aparte, corre en el
-              servidor). Se dispara solo de lunes a viernes a las 12:30. Usá
+              servidor). Se dispara solo de lunes a viernes a las 6:30. Usá
               esto para lanzarlo a mano ahora (ej. si se perdió una corrida).
             </p>
             {resultadoJob && (

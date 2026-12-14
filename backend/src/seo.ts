@@ -3530,7 +3530,7 @@ seoRouter.get(
     // <lastmod> = cuándo cambió el contenido, nunca "hoy" por defecto:
     //  · estudios fijos: FECHA_ESTUDIO (la misma del dateModified del JSON-LD);
     //  · anuarios y departamentos: el actualizado_el más reciente de sus
-    //    tablas, que el recálculo nocturno solo mueve si cambian los números
+    //    tablas, que el recálculo diario solo mueve si cambian los números
     //    (ver informes.ts);
     //  · red societaria: la última carga de boletines (lo que la cambia);
     //  · /informes: el más reciente de todos.

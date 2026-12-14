@@ -44,7 +44,7 @@ adminRouter.get(
 );
 
 // Métricas de teoría de grafos de la red societaria (ver redMetricas.ts).
-// Se recalculan de noche; el botón del panel permite forzarlo.
+// Se recalculan cada mañana (cron en server.ts); el botón del panel permite forzarlo.
 adminRouter.get(
   "/red",
   asyncHandler(async (_req: Request, res: Response) => {

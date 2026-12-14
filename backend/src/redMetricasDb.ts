@@ -5,7 +5,7 @@ import type { DatosHilo, ResultadoHilo } from "./redMetricasWorker.js";
 
 // Carga de la red desde la base, cálculo de métricas y guardado. El cálculo
 // en sí está en redMetricas.ts y corre en un hilo aparte (calcularEnHilo).
-// Corre de noche por cron (server.ts), a demanda desde el panel de admin y
+// Corre cada mañana por cron (server.ts), a demanda desde el panel de admin y
 // al ocultar/desocultar. Tarda ~0,6 s en una Mac con la red real (~55 mil
 // nodos); en la VM de producción, cargada, hasta ~3 minutos.
 

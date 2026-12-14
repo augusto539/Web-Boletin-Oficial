@@ -335,7 +335,7 @@ cambio registrado que no se aplicó (ni al revés).
 
 - `deploy/refresco-arca.timer` → `OnCalendar=Sat *-*-* 06:00:00`
   (06:00 UTC = 03:00 Mendoza; el server está en UTC, mismo criterio que el
-  timer diario). Sin colisión con el diario, que corre `Mon..Fri 15:30`.
+  timer diario). Sin colisión con el diario, que corre `Mon..Fri 09:30`.
 - `deploy/refresco-arca.service` → mismo patrón que `job-diario.service`
   (mismo contenedor, distinto `ENTRYPOINT`/comando), con su `OnFailure=`
   apuntando a la unit de alerta que ya existe.
