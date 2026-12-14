@@ -334,6 +334,59 @@ export function leerPagina(valor: unknown): number {
 }
 
 // ---------------------------------------------------------------------------
+// Cifras de "La base, en números" (landing). Antes salían de totalCount de
+// GraphQL sobre las tablas crudas, que contaba de más:
+//  · sociedades: también las que solo aparecen nombradas (sin CUIT, fecha,
+//    socios ni actos); ahora el mismo criterio que el directorio y el sitemap,
+//    para que la landing y /sociedades digan el mismo número;
+//  · personas "con participación societaria": también las que no tienen
+//    ningún vínculo (escribanos, por ejemplo); ahora solo con vínculo;
+//  · actos: cada republicación del mismo edicto contaba como un acto nuevo;
+//    ahora se agrupan igual que en la ficha (agruparActos en Sociedad.tsx).
+// ---------------------------------------------------------------------------
+
+export interface CifrasBase {
+  sociedades: number;
+  personas: number;
+  actos: number;
+  ultimoBoletin: string | null;
+}
+
+let cifrasCache: { valor: CifrasBase; vence: number } | null = null;
+
+export async function obtenerCifras(): Promise<CifrasBase> {
+  if (cifrasCache && cifrasCache.vence > Date.now()) return cifrasCache.valor;
+  const { rows } = await pool().query<{
+    sociedades: string;
+    personas: string;
+    actos: string;
+    ultimo_boletin: string | null;
+  }>(`
+    SELECT
+      (SELECT count(*) FROM sociedades s WHERE ${CON_CONTENIDO}) AS sociedades,
+      (SELECT count(*) FROM personas_fisicas p
+        WHERE p.oculta = FALSE
+          AND EXISTS (SELECT 1 FROM vinculos v WHERE v.persona_id = p.id)) AS personas,
+      (SELECT count(*) FROM (
+         SELECT DISTINCT a.sociedad_id, a.tipo_acto_id, a.descripcion, a.capital_anterior,
+                a.capital_nuevo, a.escribano_id, a.registro_notarial
+         FROM actos a
+         JOIN sociedades s ON s.id = a.sociedad_id AND s.oculta = FALSE
+       ) x) AS actos,
+      (SELECT to_char(max(fecha), 'YYYY-MM-DD') FROM boletines) AS ultimo_boletin
+  `);
+  const r = rows[0]!;
+  const valor: CifrasBase = {
+    sociedades: Number(r.sociedades),
+    personas: Number(r.personas),
+    actos: Number(r.actos),
+    ultimoBoletin: r.ultimo_boletin,
+  };
+  cifrasCache = { valor, vence: Date.now() + HUB_TTL_MS };
+  return valor;
+}
+
+// ---------------------------------------------------------------------------
 // API pública (sin auth) para la página React.
 // ---------------------------------------------------------------------------
 
@@ -343,6 +396,13 @@ directorioRouter.get(
   "/",
   asyncHandler(async (_req: Request, res: Response) => {
     res.json(await obtenerHub());
+  }),
+);
+
+directorioRouter.get(
+  "/cifras",
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await obtenerCifras());
   }),
 );
 

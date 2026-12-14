@@ -1,4 +1,3 @@
-import { useQuery } from "@apollo/client/react";
 import { motion } from "framer-motion";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -12,7 +11,7 @@ import { EMAIL_BAJA_DATOS, FUENTES } from "../lib/constantes";
 import { useAuth } from "../lib/auth";
 import { useConfiguracion } from "../lib/configuracion";
 import { fecha } from "../lib/format";
-import { ESTADISTICAS_LANDING, type DataEstadisticasLanding } from "../lib/queries";
+import { obtenerCifras, type CifrasBase } from "../lib/directorioApi";
 import { scrollToSection } from "../lib/scroll";
 
 // Cargado bajo demanda: arrastra Cytoscape (librería de grafos, pesada), y
@@ -139,8 +138,12 @@ function Hero() {
 }
 
 function NumerosEnVivo() {
-  const { data, loading } = useQuery<DataEstadisticasLanding>(ESTADISTICAS_LANDING);
-  const ultimoBoletin = data?.allBoletines.nodes[0]?.fecha;
+  const [cifras, setCifras] = useState<CifrasBase | null>(null);
+  useEffect(() => {
+    obtenerCifras().then(setCifras).catch(() => setCifras(null));
+  }, []);
+  const loading = !cifras;
+  const ultimoBoletin = cifras?.ultimoBoletin;
 
   return (
     <section id="datos" className="bg-humo px-6 py-24">
@@ -157,7 +160,7 @@ function NumerosEnVivo() {
           <Reveal delay={0.05}>
             <article className="h-full rounded-3xl bg-white p-8">
               <p className="text-5xl font-bold text-vino">
-                {loading ? "…" : <CountUp valor={data?.allSociedades.totalCount ?? 0} />}
+                {loading ? "…" : <CountUp valor={cifras?.sociedades ?? 0} />}
               </p>
               <p className="mt-3 text-carbon/70">sociedades registradas</p>
             </article>
@@ -165,7 +168,7 @@ function NumerosEnVivo() {
           <Reveal delay={0.12}>
             <article className="h-full rounded-3xl bg-white p-8">
               <p className="text-5xl font-bold text-vino">
-                {loading ? "…" : <CountUp valor={data?.allPersonasFisicas.totalCount ?? 0} />}
+                {loading ? "…" : <CountUp valor={cifras?.personas ?? 0} />}
               </p>
               <p className="mt-3 text-carbon/70">personas con participación societaria</p>
             </article>
@@ -173,7 +176,7 @@ function NumerosEnVivo() {
           <Reveal delay={0.19}>
             <article className="h-full rounded-3xl bg-white p-8">
               <p className="text-5xl font-bold text-vino">
-                {loading ? "…" : <CountUp valor={data?.allActos.totalCount ?? 0} />}
+                {loading ? "…" : <CountUp valor={cifras?.actos ?? 0} />}
               </p>
               <p className="mt-3 text-carbon/70">actos societarios publicados</p>
             </article>

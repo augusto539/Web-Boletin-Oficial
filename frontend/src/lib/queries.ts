@@ -209,28 +209,6 @@ export interface DataBusquedaAvanzada {
   buscarSociedadesAvanzado: { totalCount: number; nodes: ResultadoBusquedaAvanzada[] };
 }
 
-export const ESTADISTICAS = gql`
-  query Estadisticas {
-    estadisticasUltimoAnio {
-      sociedadesNuevas
-      personasInvolucradas
-      grupoClaeMasActivo
-      desde
-      hasta
-    }
-  }
-`;
-
-export interface DataEstadisticas {
-  estadisticasUltimoAnio: {
-    sociedadesNuevas: number;
-    personasInvolucradas: number;
-    grupoClaeMasActivo: string | null;
-    desde: string | null;
-    hasta: string | null;
-  } | null;
-}
-
 export const SOCIEDAD = gql`
   query Sociedad($id: BigInt!) {
     sociedadById(id: $id) {
@@ -647,34 +625,6 @@ export interface ResultadoBusquedaPersonaAvanzada {
 
 export interface DataBusquedaPersonasAvanzada {
   buscarPersonasAvanzado: { totalCount: number; nodes: ResultadoBusquedaPersonaAvanzada[] };
-}
-
-// --- Landing: números en vivo ----------------------------------------------
-
-export const ESTADISTICAS_LANDING = gql`
-  query EstadisticasLanding {
-    allSociedades {
-      totalCount
-    }
-    allPersonasFisicas {
-      totalCount
-    }
-    allActos {
-      totalCount
-    }
-    allBoletines(first: 1, orderBy: [FECHA_DESC]) {
-      nodes {
-        fecha
-      }
-    }
-  }
-`;
-
-export interface DataEstadisticasLanding {
-  allSociedades: { totalCount: number };
-  allPersonasFisicas: { totalCount: number };
-  allActos: { totalCount: number };
-  allBoletines: { nodes: Array<{ fecha: string }> };
 }
 
 // Bloque "Posición en la red" de las fichas. Las métricas se calculan cada

@@ -51,6 +51,21 @@ export async function obtenerHub(): Promise<HubDirectorio> {
   return res.json();
 }
 
+// Cifras de "La base, en números" (landing): mismos criterios que el
+// directorio, ver obtenerCifras en backend/src/directorio.ts.
+export interface CifrasBase {
+  sociedades: number;
+  personas: number;
+  actos: number;
+  ultimoBoletin: string | null;
+}
+
+export async function obtenerCifras(): Promise<CifrasBase> {
+  const res = await fetch(`${API}/api/directorio/cifras`);
+  if (!res.ok) throw new Error("No se pudieron cargar las cifras");
+  return res.json();
+}
+
 /** null = el listado no existe (clave desconocida o página fuera de rango). */
 export async function obtenerListado(
   tipo: TipoListado,
