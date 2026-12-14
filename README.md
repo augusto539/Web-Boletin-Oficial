@@ -4,6 +4,8 @@ Buscador y explorador de sociedades comerciales y personas físicas del Boletín
 
 Los datos (sociedades, personas, vínculos, actos, boletines) los carga un pipeline externo (Python) directo contra Postgres. Esta aplicación es de solo lectura sobre esos datos, salvo por cuentas de usuario, notificaciones y leads, que sí gestiona.
 
+https://ingcome.com.ar/
+
 ## Estructura del monorepo
 
 ```
