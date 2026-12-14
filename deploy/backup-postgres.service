@@ -1,0 +1,17 @@
+[Unit]
+Description=Backup diario de Postgres (boletin_sociedades)
+After=docker.service
+Requires=docker.service
+OnFailure=backup-postgres-alerta.service
+
+[Service]
+Type=oneshot
+# Credenciales de Resend para la alerta (las mismas del job diario) y,
+# opcional, OFFSITE_PAR_URL / DIAS_RETENCION en /etc/backup-postgres.env.
+EnvironmentFile=-/opt/job-diario/.env
+EnvironmentFile=-/etc/backup-postgres.env
+ExecStart=/usr/local/bin/backup-postgres.sh
+# Baja prioridad: que no le robe CPU/disco a la web (VM de 1 CPU y 1 GB).
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800

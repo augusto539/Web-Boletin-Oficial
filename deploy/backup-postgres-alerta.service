@@ -1,0 +1,9 @@
+[Unit]
+Description=Alerta por mail si falla backup-postgres.service
+# No se dispara solo: lo dispara backup-postgres.service vía OnFailure=.
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/job-diario/.env
+EnvironmentFile=-/etc/backup-postgres.env
+ExecStart=/usr/local/bin/backup-postgres.sh --alerta

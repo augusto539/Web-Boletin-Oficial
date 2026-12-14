@@ -1,0 +1,12 @@
+[Unit]
+Description=Disparador del backup diario de Postgres
+
+[Timer]
+# 06:30 UTC = 03:30 Mendoza: después de los recálculos nocturnos de la web
+# (04:00/04:15 UTC) y lejos del job diario (15:30 UTC) y del reinicio de los
+# sábados (08:00 UTC). Persistent: si la VM estaba apagada, corre al volver.
+OnCalendar=*-*-* 06:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

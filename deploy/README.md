@@ -76,6 +76,41 @@ ssh usuario@servidor '
 
 Verificar: `systemctl list-timers reboot-semanal.timer`.
 
+## Backup de Postgres
+
+[`deploy/backup-postgres.sh`](backup-postgres.sh) + [`.service`](backup-postgres.service) + [`.timer`](backup-postgres.timer) + [`backup-postgres-alerta.service`](backup-postgres-alerta.service). Instalado el 14/12/2026.
+
+- **Cuándo:** todos los días a las 06:30 UTC (03:30 Mendoza). `Persistent=true`: si la VM estaba apagada, corre al volver.
+- **Qué:** `pg_dump -Fc` de `boletin_sociedades` (~6,7 MB, tarda ~7 s) + `pg_dumpall --globals-only` (roles y grants), en `/var/backups/postgres/` (solo root). Verifica tamaño mínimo y que `pg_restore --list` lea el archivo antes de darlo por bueno.
+- **Retención:** 14 días (`DIAS_RETENCION`).
+- **Si falla:** `OnFailure=` manda un mail con las credenciales de Resend de `/opt/job-diario/.env`.
+- **Fuera de la VM (opcional):** si `/etc/backup-postgres.env` define `OFFSITE_PAR_URL` (Pre-Authenticated Request con escritura sobre un bucket de OCI Object Storage, terminada en `/o/`), sube también los dos archivos ahí. Sin eso, los backups viven en el mismo disco que la base: sirven contra un borrado o una migración mala, no contra perder la VM.
+  Configurado el 14/12/2026: bucket privado `backups-boletin` (región sa-santiago-1), PAR de solo escritura `subida-backups-servidor` (el servidor no puede listar, leer ni borrar), y lifecycle rule `borrar-backups-60-dias` que borra los objetos de más de 60 días. Para bajar un backup de ahí: consola de OCI → Object Storage → `backups-boletin` → Download.
+
+Instalación (ya hecha en el servidor actual):
+
+```bash
+scp deploy/backup-postgres.sh deploy/backup-postgres*.service deploy/backup-postgres.timer usuario@servidor:/tmp/
+ssh usuario@servidor '
+  sudo install -m 755 /tmp/backup-postgres.sh /usr/local/bin/backup-postgres.sh
+  sudo install -m 644 /tmp/backup-postgres*.service /tmp/backup-postgres.timer /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now backup-postgres.timer
+'
+```
+
+Correr uno a mano: `sudo systemctl start backup-postgres.service`. Ver resultado: `journalctl -u backup-postgres.service -n 20`.
+
+Restaurar (primero en una base aparte para revisar):
+
+```bash
+sudo docker exec app-postgres-1 sh -c 'createdb -U "$POSTGRES_USER" restaurada'
+sudo cat /var/backups/postgres/boletin_sociedades_<fecha>.dump \
+  | sudo docker exec -i app-postgres-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d restaurada --no-owner'
+```
+
+Para pisar la base real: frenar la app (`docker compose -f docker-compose.prod.yml stop app`), `pg_restore --clean --if-exists -d boletin_sociedades`, y volver a levantarla. Si se perdió el cluster entero, restaurar antes `globals_<fecha>.sql` con `psql` para recrear los roles.
+
 ## Rollback manual
 
 Las imágenes quedan taggeadas por SHA en ghcr.io. Para volver a una versión anterior:
