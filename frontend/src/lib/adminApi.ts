@@ -144,6 +144,11 @@ export interface GastoAnthropic {
   total: number;
   ultimos30Dias: number;
   hoy: number;
+  /** Sobre lo medido por corrida (sin ajustes), días corridos. */
+  mediaDiaria: number;
+  /** mediaDiaria × 30,44. */
+  mediaMensual: number;
+  diasMedidos: number;
 }
 
 // Consulta aparte de /estadisticas: llama a la Usage & Cost Admin API de

@@ -194,6 +194,9 @@ adminRouter.get(
 // Cost Admin API de Anthropic: esa requiere una Admin API key, que solo
 // existe para cuentas tipo Organización (no disponible para la cuenta
 // individual de este proyecto).
+// Filas de ajuste manual (gasto previo a la tabla, sin fecha real).
+const ES_AJUSTE = "(llamadas = 0 AND nota IS NOT NULL)";
+
 async function gastoEstimadoUSD(desde: Date): Promise<number> {
   const { rows } = await pool().query<{ total: string | null }>(
     "SELECT sum(costo_usd)::text AS total FROM gasto_extraccion_ia WHERE corrida_en >= $1",
@@ -216,7 +219,22 @@ adminRouter.get(
       gastoEstimadoUSD(inicioHoy),
     ]);
 
-    return res.json({ total, ultimos30Dias, hoy });
+    // Medias sobre lo medido por corrida (sin ajustes manuales, que no tienen
+    // fecha real), desde la primera corrida registrada hasta hoy, contando
+    // todos los días corridos (también los que no hubo boletín). Mes = 30,44
+    // días, así el mes en curso a medias no tira la media para abajo.
+    const { rows } = await pool().query<{ medido: string | null; dias: string | null }>(
+      `SELECT sum(costo_usd)::text AS medido,
+              (current_date - min(corrida_en)::date + 1)::text AS dias
+         FROM gasto_extraccion_ia
+        WHERE NOT ${ES_AJUSTE}`,
+    );
+    const medido = Number(rows[0].medido ?? 0);
+    const dias = Number(rows[0].dias ?? 0);
+    const mediaDiaria = dias > 0 ? medido / dias : 0;
+    const mediaMensual = mediaDiaria * 30.44;
+
+    return res.json({ total, ultimos30Dias, hoy, mediaDiaria, mediaMensual, diasMedidos: dias });
   }),
 );
 
@@ -228,7 +246,6 @@ adminRouter.get(
 // ese período y aplastarían el gráfico. Se devuelven aparte en `ajustes`.
 const RANGOS_GASTO = { mes: "30 days", anio: "1 year", todo: null } as const;
 const GRANULARIDADES_GASTO = { dia: "day", mes: "month", anio: "year" } as const;
-const ES_AJUSTE = "(llamadas = 0 AND nota IS NOT NULL)";
 
 adminRouter.get(
   "/gasto-anthropic/serie",

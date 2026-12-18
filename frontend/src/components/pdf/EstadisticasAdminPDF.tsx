@@ -220,6 +220,8 @@ export function EstadisticasAdminPDF({
             ["Gasto total", usd(gasto?.total)],
             ["Últimos 30 días", usd(gasto?.ultimos30Dias)],
             ["Hoy", usd(gasto?.hoy)],
+            ["Media diaria", usd(gasto?.mediaDiaria)],
+            ["Media mensual", usd(gasto?.mediaMensual)],
           ]}
         />
         <Tarjetas

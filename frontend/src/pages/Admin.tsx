@@ -614,6 +614,16 @@ function TabEstadisticas() {
           valor={fmtUSD(gasto?.hoy)}
           tamanioValor="text-2xl"
         />
+        <TarjetaEstadistica
+          etiqueta="Media diaria"
+          valor={fmtUSD(gasto?.mediaDiaria)}
+          tamanioValor="text-2xl"
+        />
+        <TarjetaEstadistica
+          etiqueta="Media mensual"
+          valor={fmtUSD(gasto?.mediaMensual)}
+          tamanioValor="text-2xl"
+        />
       </CategoriaEstadisticas>
 
       <SerieGastoApi />
