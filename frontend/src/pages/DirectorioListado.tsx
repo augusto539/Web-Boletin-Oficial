@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Reveal } from "../components/Reveal";
 import { fecha } from "../lib/format";
+import { useTitulo } from "../lib/useTitulo";
 import {
   obtenerListado,
   POR_PAGINA,
@@ -45,6 +46,8 @@ export default function DirectorioListado({ recientes = false }: { recientes?: b
       vigente = false;
     };
   }, [tipo, clave, pagina, tipoValido]);
+
+  useTitulo(listado ? `${listado.titulo} | INGcome` : null);
 
   if (listado === null) return <NotFound />;
 

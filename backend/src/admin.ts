@@ -450,15 +450,15 @@ adminRouter.get(
 
     const [{ rows: totalRows }, { rows }] = await Promise.all([
       pool().query<{ count: string }>("SELECT count(*) FROM leads_informe"),
-      pool().query<{ id: string; mail: string; creado_el: string }>(
-        "SELECT id, mail, creado_el FROM leads_informe ORDER BY creado_el DESC LIMIT $1 OFFSET $2",
+      pool().query<{ id: string; mail: string; lista: string; creado_el: string }>(
+        "SELECT id, mail, lista, creado_el FROM leads_informe ORDER BY creado_el DESC LIMIT $1 OFFSET $2",
         [limite, offset],
       ),
     ]);
 
     return res.json({
       total: Number(totalRows[0].count),
-      leads: rows.map((l) => ({ id: l.id, mail: l.mail, creadoEl: l.creado_el })),
+      leads: rows.map((l) => ({ id: l.id, mail: l.mail, lista: l.lista, creadoEl: l.creado_el })),
     });
   }),
 );

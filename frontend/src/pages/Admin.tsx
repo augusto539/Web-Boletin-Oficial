@@ -1868,6 +1868,13 @@ function TablaSociosJuridicos({ busqueda }: { busqueda: string }) {
   );
 }
 
+const NOMBRE_LISTA_LEAD: Record<string, string> = {
+  radiografia: "Radiografía (vieja)",
+  indice_mensual: "Índice mensual",
+  radar_pro: "Radar Pro",
+  autoridades_vigentes: "Autoridades vigentes",
+};
+
 function TablaLeads() {
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState<{ total: number; leads: LeadAdmin[] }>({
@@ -1897,6 +1904,7 @@ function TablaLeads() {
           <thead>
             <tr className="border-b border-carbon/10 text-xs uppercase tracking-widest text-carbon/50">
               <th className="py-3 pr-4">Mail</th>
+              <th className="py-3 pr-4">Lista</th>
               <th className="py-3">Creado</th>
             </tr>
           </thead>
@@ -1904,6 +1912,7 @@ function TablaLeads() {
             {datos.leads.map((l) => (
               <tr key={l.id} className="border-b border-carbon/5 last:border-0">
                 <td className="py-3 pr-4 font-bold">{l.mail}</td>
+                <td className="py-3 pr-4">{NOMBRE_LISTA_LEAD[l.lista] ?? l.lista}</td>
                 <td className="py-3">{fecha(l.creadoEl.slice(0, 10))}</td>
               </tr>
             ))}

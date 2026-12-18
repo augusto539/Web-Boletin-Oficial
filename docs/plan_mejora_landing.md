@@ -1,6 +1,8 @@
 # Plan de mejora de la landing (ingcome.com.ar)
 
-> Estado: propuesta, sin código todavía. Relevamiento del 18/12/2026.
+> Estado: Fases 0, 1 y 2 implementadas (18/12/2026, sin desplegar; la Fase 2 sin el
+> punto 20, que hace el usuario); la Fase 3, propuesta.
+> Relevamiento del 18/12/2026.
 >
 > Base del análisis: producción (imagen `0f6cf20`, migraciones hasta la 059),
 > los tres repos (web, pipeline y job diario), el documento «Qué hacer con lo
@@ -490,20 +492,16 @@ documento).
   además sirve para SEO: «sociedades constituidas en Mendoza en noviembre de
   2026».
 - Reemplaza al formulario de la Radiografía.
-- **Antes de publicar, cerrar el método.** Medido hoy:
-  - Con la base (primera publicación de cada constitución): noviembre de 2026
-    da 266 contra 170 en noviembre de 2025. De enero a noviembre da 2.654
-    contra 2.089 (+27 %). 2026 ya suma 2.787, el máximo de la serie.
-  - Con el Registro Nacional, por fecha de contrato y con rezago de alta: de
-    enero a noviembre da 2.141 contra 1.972 (+9 %), y 2023 (2.497) sigue
-    siendo el máximo.
-  - Noviembre de 2025 tuvo 18 ediciones del Boletín, contra 19 en noviembre de
-    2026.
-  - Las dos fuentes coinciden en que 2026 viene arriba de 2025. No coinciden
-    en cuánto, ni en si es récord. Parte de la diferencia puede venir de la
-    extracción: el job diario frente al backfill histórico, con la
-    re-extracción 2023-2026 todavía pendiente.
-  - Antes de publicar, fijar un método y contrastarlo con el Registro Nacional.
+- **Método (cerrado el 18/12/2026, ver §13):** mes de la **primera
+  publicación** del edicto de constitución. Así la cifra de un mes queda
+  cerrada apenas termina el mes; por fecha de contrato seguiría creciendo
+  semanas con los edictos tardíos. El anuario cuenta por contrato, así que
+  pueden diferir.
+- La cifra «+9 % del Registro Nacional» de la primera versión de este plan era
+  un artefacto: el Registro tarda en dar de alta las sociedades nuevas y
+  octubre-diciembre de 2026 todavía están muy incompletos ahí. Comparando
+  enero-septiembre, las dos fuentes dan 2026 bien arriba de 2025: +24 % la
+  base, +18 % el Registro (§13).
 
 **C. El dato del mes.** Una tarjeta rotativa con un hallazgo y link a su
 página.
@@ -631,7 +629,10 @@ alerta diaria.
 
 ## 10. Hoja de ruta
 
-**Fase 0: técnica (1-2 días)**
+**Fase 0: técnica (1-2 días)** — hecha el 18/12/2026, sin desplegar. Los
+títulos de página, los nombres de informe y los textos de la home (bajada y
+preguntas frecuentes) ahora viven en `frontend/src/lib/paginasTextos.ts`, que
+`sincronizar-textos.mjs` copia al backend: la SPA y `seo.ts` usan los mismos.
 
 1. HTML de servidor para `/`: title, description, canonical, OG, JSON-LD,
    contenido y links (§5.1).
@@ -644,7 +645,11 @@ alerta diaria.
 6. Sacar la demora de entrada del buscador.
 7. Eventos de GA4 (§8).
 
-**Fase 1: contenido con lo que ya existe (alrededor de 1 semana)**
+**Fase 1: contenido con lo que ya existe (alrededor de 1 semana)** — hecha el
+18/12/2026, sin desplegar. Los datos de "Mendoza hoy" salen de
+`backend/src/mendozaHoy.ts` (`/api/mendoza-hoy`), que también alimenta el HTML
+de servidor de la home. Pendiente: crear una casilla `contacto@` (hoy el
+footer usa `privacidad@`, ver `EMAIL_CONTACTO` en `frontend/src/lib/constantes.ts`).
 
 8. «Mendoza hoy»: línea viva y cinta real (A).
 9. Cifras de ritmo en el HTML del servidor.
@@ -660,10 +665,20 @@ alerta diaria.
 
 17. Índice mensual (B): método, validación con el Registro Nacional, página
     con archivo por mes y suscripción. Primera edición en la primera semana de
-    enero, con 2026 cerrado.
-18. Listas de espera para Radar Pro (K) y autoridades vigentes (J).
-19. Páginas «Quiénes somos», «Metodología» y «Cómo citarnos».
-20. Publicación del MCP en el registro oficial y en directorios.
+    enero, con 2026 cerrado. **Hecho**: `backend/src/indiceMensual.ts`
+    (`/api/indice-mensual`), página `/informes/indice-mensual` y
+    `/informes/indice-mensual/AAAA-MM` (HTML de servidor, Dataset en JSON-LD,
+    sitemap con cada mes, imagen OG), bloque en la landing en lugar de la
+    Radiografía. **Falta el envío del mail mensual**: hoy solo se juntan las
+    suscripciones (lista `indice_mensual`).
+18. Listas de espera para Radar Pro (K) y autoridades vigentes (J). **Hecho**:
+    migración 062 (`leads_informe.lista`), `POST /api/leads` con `lista`,
+    bloque «Próximamente» en la landing y columna «Lista» en el admin.
+19. Páginas «Quiénes somos», «Metodología» y «Cómo citarnos». **Hecho**, en una
+    sola página `/acerca` con anclas. Faltan los datos del equipo (quién está
+    detrás), que no se inventaron.
+20. Publicación del MCP en el registro oficial y en directorios. **Lo hace el
+    usuario** con sus credenciales: pasos en `deploy/mcp-registry/README.md`.
 
 **Fase 3: difusión (1-3 meses)**
 
@@ -723,6 +738,38 @@ alerta diaria.
 - glama.ai, [ficha del conector MCP de indicadores.ar](https://glama.ai/mcp/connectors/ar.indicadores/empresas).
 
 ---
+
+## 13. Validación del Índice mensual contra el Registro Nacional
+
+Consulta de producción del 18/12/2026, solo lectura. Constituciones por año
+según tres criterios: la base por fecha de contrato, la base por primera
+publicación y el Registro Nacional de Sociedades (ARCA) por fecha de contrato,
+filtrado a Mendoza.
+
+| Año | Base, contrato | Base, publicación | Registro Nacional |
+|---|---|---|---|
+| 2017 | 816 | 766 | 1.383 (la base empieza el 20/01/2017) |
+| 2018 | 1.465 | 1.502 | 1.504 |
+| 2019 | 1.756 | 1.818 | 1.771 |
+| 2020 | 1.721 | 1.731 | 1.729 |
+| 2021 | 2.108 | 2.143 | 2.210 |
+| 2022 | 2.184 | 2.189 | 2.324 |
+| 2023 | 2.394 | 2.430 | 2.497 |
+| 2024 | 2.409 | 2.455 | 2.390 |
+| 2025 | 2.304 | 2.336 | 2.180 |
+| 2026 | 2.654 | 2.787 | 2.146 (alta atrasada) |
+
+- Con el mismo criterio (contrato), entre 2018 y 2025 la base y el Registro
+  difieren menos de un 6 % por año, y mes a mes van casi pegadas.
+- Todas las constituciones de la base que tienen CUIT están en el Registro.
+- Días entre contrato y publicación (mediana / percentil 90): 2022 9/49,
+  2023 8/43, 2024 8/35, 2025 7/35, 2026 4/18.
+- El Registro tarda en dar de alta: noviembre de 2026 tiene 69 filas contra
+  211 de la base por contrato.
+- **Julio de 2026** es el único mes de 2026 en que el Registro supera a la base
+  (184 contra 157). Varios días de ese mes tienen muy pocas publicaciones
+  cargadas (1 el 06/07, 1 el 16/07, 3 el 13/07 y el 24/07). Hay que revisar si
+  faltan edictos; mientras, la página lo marca con una nota.
 
 ## Anexo A. Consultas de producción (18/12/2026, solo lectura)
 

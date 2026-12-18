@@ -147,9 +147,33 @@ export function SearchBox({
       {abierto && (
         <ul className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl bg-white text-left shadow-2xl">
           {loading && <li className="px-5 py-3 text-sm text-carbon/50">Buscando…</li>}
-          {!loading && resultados.length === 0 && (
-            <li className="px-5 py-3 text-sm text-carbon/50">
-              No encontramos sociedades por {modo === "nombre" ? "ese nombre" : "ese CUIT"}.
+          {/* Antes era un callejón sin salida justo donde más gente cae: 9 de
+              cada 10 búsquedas por CUIT no daban resultado (solo ~57 % de
+              las sociedades tiene CUIT). Ahora explica por qué y ofrece
+              seguirlo: las alertas aceptan un CUIT que todavía no está. */}
+          {!loading && resultados.length === 0 && modo === "cuit" && (
+            <li className="px-5 py-4 text-sm text-carbon/60">
+              <p>
+                No está en la base de Mendoza. Puede ser de otra provincia, anterior a 2017 o tan
+                nueva que ARCA todavía no le asignó CUIT.
+              </p>
+              <Link
+                to={`/notificaciones?documento=${termino.replace(/\D/g, "")}`}
+                onClick={() => trackEvent("select_content", { content_type: "busqueda_vacia", item_id: "avisame_cuit" })}
+                className="mt-2 inline-block font-bold text-vino underline-offset-4 hover:underline"
+              >
+                Avisame por mail si aparece
+              </Link>
+            </li>
+          )}
+          {!loading && resultados.length === 0 && modo === "nombre" && (
+            <li className="px-5 py-4 text-sm text-carbon/60">
+              No encontramos sociedades con ese nombre. Probá con una parte del nombre, o filtrá por
+              rubro y departamento en la{" "}
+              <Link to="/busqueda-avanzada" className="font-bold text-vino underline-offset-4 hover:underline">
+                búsqueda avanzada
+              </Link>
+              .
             </li>
           )}
           {resultados.map((r) => (

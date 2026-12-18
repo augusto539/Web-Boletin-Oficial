@@ -36,4 +36,15 @@ for (const [archivo, importTipos] of Object.entries(TIPOS)) {
     `// frontend/src/lib/${archivo}. No editar acá: editar el original.\n\n`;
   writeFileSync(join(destino, archivo), cabecera + src);
 }
+
+// Archivos sin ningún import (títulos de página y textos de la landing): se
+// copian tal cual.
+for (const archivo of ["paginasTextos.ts"]) {
+  const src = readFileSync(join(origen, archivo), "utf8");
+  if (/^import /m.test(src)) throw new Error(`${archivo}: no puede importar nada (se copia tal cual)`);
+  const cabecera =
+    "// ARCHIVO GENERADO por backend/scripts/sincronizar-textos.mjs a partir de\n" +
+    `// frontend/src/lib/${archivo}. No editar acá: editar el original.\n\n`;
+  writeFileSync(join(destino, archivo), cabecera + src);
+}
 console.log(`textos de informes sincronizados en ${destino}`);

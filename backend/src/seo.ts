@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import {
   leerPagina,
   slugDepartamento,
+  obtenerCifras,
   obtenerHub,
   obtenerListado,
   POR_PAGINA,
@@ -18,12 +19,29 @@ import {
 import { cruceDepartamentoTipo, frasesCruce } from "./anuarioCruce.js";
 import { resumenAnuario } from "./anuarioResumen.js";
 import { asyncHandler } from "./asyncHandler.js";
+import { obtenerMendozaHoy } from "./mendozaHoy.js";
 import { obtenerInformeMacro } from "./informeMacro.js";
 import { obtenerInformePandemia } from "./informePandemia.js";
 import { obtenerInformeRed } from "./informeRed.js";
 import * as TextosMacro from "./textosInformes/informeMacroTextos.js";
 import * as TextosPandemia from "./textosInformes/informePandemiaTextos.js";
 import * as TextosRed from "./textosInformes/informeRedTextos.js";
+import {
+  ACERCA_SECCIONES,
+  BAJADA_INDICE,
+  EMAIL_PRIVACIDAD,
+  HERO_BAJADA,
+  HERO_TITULO,
+  METODOLOGIA_INDICE,
+  NOMBRE_INFORME,
+  NOTAS_PERIODO_INDICE,
+  nombrePeriodo,
+  PREGUNTAS_FRECUENTES,
+  TITULOS,
+  tituloAnuario,
+  tituloIndice,
+} from "./textosInformes/paginasTextos.js";
+import { obtenerEdicionIndice, obtenerSerieIndice } from "./indiceMensual.js";
 import {
   DEPARTAMENTOS_CANNABIS,
   ENTIDADES,
@@ -181,7 +199,8 @@ const existeOg = new Map<string, boolean>();
 function imagenOg(canonical: string): string {
   const ruta = canonical.slice(siteUrl().length).split("?")[0] ?? "";
   const candidatos = [
-    ...(ruta.startsWith("/informes/") ? [ruta.slice("/informes/".length)] : []),
+    // /informes/indice-mensual/2026-11 usa la de /informes/indice-mensual.
+    ...(ruta.startsWith("/informes/") ? [ruta.slice("/informes/".length).split("/")[0] ?? ""] : []),
     ...(ruta === "/informes" ? ["informe"] : []),
     ...(ruta.startsWith("/sociedades") ? ["directorio"] : []),
     ...(ruta.startsWith("/informes/") ? ["informe"] : []),
@@ -660,30 +679,6 @@ const FECHA_ESTUDIO: Record<string, string> = {
   economia: "2026-12-13",
 };
 
-// Nombre de cada informe tal como aparece en su <h1>, para los links.
-const NOMBRE_INFORME: Record<string, string> = {
-  "departamentos-mas-activos": "Departamentos más activos en Mendoza",
-  "red-societaria": "La red societaria de Mendoza",
-  economia: "¿La economía crea sociedades?",
-  pandemia: "La pandemia y la creación de sociedades en Mendoza",
-  "nicho-cannabis": "Cannabis y cáñamo en Mendoza",
-  "nicho-enoturismo": "Enoturismo en Mendoza",
-  "nicho-bodegas-boutique": "Bodegas boutique en Mendoza",
-  "nicho-energia-renovable": "Energía solar y eólica en Mendoza",
-  "nicho-cripto-fintech": "Cripto y fintech en Mendoza",
-  "nicho-software": "Desarrollo de software en Mendoza",
-  "nicho-servicios-profesionales": "Abogados, contadores y escribanos en Mendoza",
-  "nicho-arquitectura": "Arquitectura en Mendoza",
-  "nicho-cafe": "Café de especialidad en Mendoza",
-  "nicho-cerveza": "Cerveza artesanal en Mendoza",
-  "nicho-reciclaje": "Reciclaje y economía circular en Mendoza",
-  "nicho-fideicomisos": "Servicios de fideicomisos en Mendoza",
-  "nicho-agencias-viajes": "Agencias de viajes en Mendoza",
-  "nicho-seguridad-privada": "Seguridad privada en Mendoza",
-  "mujeres-fundadoras": "Las mujeres que fundan empresas en Mendoza",
-  "actividades-clae": "Qué hacen realmente las empresas mendocinas",
-  "analisis-redes": "El mapa oculto de las sociedades mendocinas",
-};
 
 // Informes relacionados por tema: antes muchos informes no tenían ningún
 // link de salida (callejones sin salida para el crawler).
@@ -762,6 +757,15 @@ function articuloJsonLd(o: {
     },
     isBasedOn: "Boletín Oficial de la Provincia de Mendoza",
   };
+}
+
+// Título de una ruta fija: sale de paginasTextos.ts (compartido con la SPA,
+// que lo usa para document.title al navegar). Falla fuerte si falta, para no
+// servir un <title> vacío sin enterarse.
+function titulo(ruta: string): string {
+  const t = TITULOS[ruta];
+  if (!t) throw new Error(`Falta el título de ${ruta} en paginasTextos.ts`);
+  return t;
 }
 
 function sinMarca(title: string): string {
@@ -1292,6 +1296,9 @@ seoRouter.get(
   asyncHandler(async (req: Request, res: Response, next) => {
   const base = leerIndexHtml();
   if (!base) return next();
+  // Además del <meta robots>: un header vale también para lo que no es HTML
+  // y es lo primero que lee el crawler (ver robots.txt más abajo).
+  res.set("X-Robots-Tag", "noindex");
 
   const { rows } = await pool().query<{ id: string; nombre: string }>(
     "SELECT id, nombre FROM personas_fisicas WHERE id = $1 AND oculta = FALSE",
@@ -1343,7 +1350,7 @@ seoRouter.get(
       "SELECT anio FROM informe_anuario ORDER BY anio DESC",
     );
 
-    const title = "Informes sobre sociedades de Mendoza | INGcome";
+    const title = titulo("/informes");
     const description =
       "Estudios y estadísticas sobre las sociedades de Mendoza: anuarios, rubros, departamentos, red societaria y economía, con datos del Boletín Oficial.";
     const canonical = `${siteUrl()}/informes`;
@@ -1358,6 +1365,7 @@ seoRouter.get(
       <p>${escapeHtml(description)}</p>
       <h2>Estudios</h2>
       <ul>
+        <li><a href="/informes/indice-mensual">${escapeHtml(NOMBRE_INFORME["indice-mensual"]!)}</a></li>
         <li><a href="/informes/departamentos-mas-activos">Departamentos más activos</a></li>
         <li><a href="/informes/mujeres-fundadoras">Las Mujeres que Fundan Empresas en Mendoza</a></li>
         <li><a href="/informes/actividades-clae">Qué hacen realmente las empresas mendocinas: anatomía del nomenclador CLAE</a></li>
@@ -1413,7 +1421,7 @@ seoRouter.get(
     const emae = prueba("emae");
     const credito = prueba("creditoReal");
     const sa = d.decreto209.sa;
-    const title = "¿La economía crea sociedades en Mendoza? | INGcome";
+    const title = titulo("/informes/economia");
     const description =
       "Nueve años de constituciones en Mendoza contra actividad, empleo, salario y crédito: la creación de sociedades no sigue a la economía, la mueven las reglas.";
     const canonical = `${siteUrl()}/informes/economia`;
@@ -1461,7 +1469,7 @@ seoRouter.get(
     const anio = (y: number) => d.anios.find((x) => x.anio === y);
     const a19 = anio(2019);
     const a20 = anio(2020);
-    const title = "Pandemia y creación de sociedades en Mendoza | INGcome";
+    const title = titulo("/informes/pandemia");
     const description = `Entre el ${f(a.desde)} y el ${f(a.hasta)} se firmaron solo ${n(a.firmadas)} constituciones en Mendoza. Por qué se frenaron y cómo fue el rebote, con datos del Boletín Oficial.`;
     const canonical = `${siteUrl()}/informes/pandemia`;
     const filasPeriodos = d.periodos
@@ -1518,7 +1526,7 @@ seoRouter.get(
     const actualizado = new Date(d.actualizadoEl).toLocaleDateString("es-AR", {
       timeZone: "America/Argentina/Mendoza",
     });
-    const title = "Red societaria de Mendoza, en vivo | INGcome";
+    const title = titulo("/informes/red-societaria");
     const description = `Quién está conectado con quién entre las sociedades de Mendoza: ${n(c.islas)} islas, la mayor con ${n(c.islaMayor)} personas y sociedades. Actualizado cada noche.`;
     const canonical = `${siteUrl()}/informes/red-societaria`;
     const ranking = (titulo: string, filas: { sociedadId: string; nombre: string }[]) =>
@@ -1613,7 +1621,7 @@ seoRouter.get(
       totalConSinDepartamento > 0 ? ((sinDepartamento / totalConSinDepartamento) * 100).toFixed(1) : "0";
 
     const actualizadoEl = rows[0] ? formatFecha(rows[0].actualizado_el) : null;
-    const title = "Departamentos con más sociedades en Mendoza | INGcome";
+    const title = titulo("/informes/departamentos-mas-activos");
     const description =
       "Ranking de los departamentos de Mendoza por sociedades constituidas, con la actividad del último año. Datos del Boletín Oficial.";
     const canonical = `${siteUrl()}/informes/departamentos-mas-activos`;
@@ -1740,7 +1748,7 @@ seoRouter.get(
       );
     }
 
-    const title = `Anuario ${anio}: sociedades constituidas en Mendoza | INGcome`;
+    const title = tituloAnuario(anio);
     const description = `En ${anio} se constituyeron ${Number(a.sociedades_constituidas).toLocaleString("es-AR")} sociedades en Mendoza, con ${Number(a.personas_involucradas).toLocaleString("es-AR")} personas involucradas. Actividad más común: ${a.grupo_clae_mas_activo ?? "sin datos"}.`;
 
     const MESES_SEO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -1887,7 +1895,7 @@ seoRouter.get(
 
     const directorioHtml = await entidadesCannabisHtml();
 
-    const title = "Empresas de cannabis en Mendoza (2017–2026) | INGcome";
+    const title = titulo("/informes/nicho-cannabis");
     const description =
       "27 empresas y entidades de cannabis en Mendoza registradas en el Boletín Oficial: quién cultiva, dónde están, evolución anual y directorio con socios.";
     const canonical = `${siteUrl()}/informes/nicho-cannabis`;
@@ -1965,7 +1973,7 @@ seoRouter.get(
 
     const directorioEnoturismoHtml = await entidadesEnoturismoHtml();
 
-    const title = "Empresas de enoturismo en Mendoza (2017–2026) | INGcome";
+    const title = titulo("/informes/nicho-enoturismo");
     const description =
       "43 empresas de enoturismo y turismo del vino en Mendoza registradas en el Boletín Oficial: evolución anual, tipo societario, ubicación y directorio.";
     const canonical = `${siteUrl()}/informes/nicho-enoturismo`;
@@ -2042,7 +2050,7 @@ seoRouter.get(
 
     const directorioBodegasHtml = await entidadesBodegasHtml();
 
-    const title = "Bodegas boutique en Mendoza: 63 empresas | INGcome";
+    const title = titulo("/informes/nicho-bodegas-boutique");
     const description =
       "63 bodegas boutique y emprendimientos vitivinícolas chicos de Mendoza (2017–2026): evolución anual, tipo societario, capital y ubicación.";
     const canonical = `${siteUrl()}/informes/nicho-bodegas-boutique`;
@@ -2117,7 +2125,7 @@ seoRouter.get(
 
     const directorioEnergiaHtml = await entidadesEnergiaHtml();
 
-    const title = "Empresas de energía solar y eólica en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-energia-renovable");
     const description =
       "50 empresas de energía renovable en Mendoza (2017–2026): la ola RenovAr de 2017, el vacío posterior y la generación distribuida de 2024–2026.";
     const canonical = `${siteUrl()}/informes/nicho-energia-renovable`;
@@ -2192,7 +2200,7 @@ seoRouter.get(
 
     const directorioCriptoHtml = await entidadesCriptoHtml();
 
-    const title = "Empresas cripto y fintech en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-cripto-fintech");
     const description =
       "14 empresas cripto, blockchain y fintech en Mendoza (2017–2026): el ciclo de precio de Bitcoin, en miniatura, reflejado en constituciones societarias.";
     const canonical = `${siteUrl()}/informes/nicho-cripto-fintech`;
@@ -2269,7 +2277,7 @@ seoRouter.get(
 
     const directorioSoftwareHtml = await entidadesSoftwareHtml();
 
-    const title = "Empresas de software en Mendoza: 103 sociedades | INGcome";
+    const title = titulo("/informes/nicho-software");
     const description =
       "103 sociedades de desarrollo de software en Mendoza (2017–2026): evolución anual, red de cofundadores, tipo societario, capital y ubicación.";
     const canonical = `${siteUrl()}/informes/nicho-software`;
@@ -2342,7 +2350,7 @@ seoRouter.get(
 
     const directorioServiciosProfesionalesHtml = await entidadesServiciosProfesionalesHtml();
 
-    const title = "Estudios de abogados y contadores en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-servicios-profesionales");
     const description =
       "46 estudios jurídicos, contables y de gestoría en Mendoza (2017–2026), y entre los socios de toda la base: 821 abogados, 1.136 contadores y 66 escribanos.";
     const canonical = `${siteUrl()}/informes/nicho-servicios-profesionales`;
@@ -2434,7 +2442,7 @@ seoRouter.get(
 
     const directorioArquitecturaHtml = await entidadesArquitecturaHtml();
 
-    const title = "Estudios de arquitectura en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-arquitectura");
     const description =
       "27 estudios de arquitectura constituidos como sociedad en Mendoza (2018–2026): sin patrón temporal y con la menor concentración en Capital de la serie.";
     const canonical = `${siteUrl()}/informes/nicho-arquitectura`;
@@ -2511,7 +2519,7 @@ seoRouter.get(
 
     const directorioCafeHtml = await entidadesCafeHtml();
 
-    const title = "Cafeterías y café de especialidad en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-cafe");
     const description =
       "42 sociedades cafeteras en Mendoza (2017–2026): crecimiento parejo, sin boom ni colapso, un caso de integración vertical y un grupo familiar en San Rafael.";
     const canonical = `${siteUrl()}/informes/nicho-cafe`;
@@ -2596,7 +2604,7 @@ seoRouter.get(
 
     const directorioCervezaHtml = await entidadesCervezaHtml();
 
-    const title = "Cervecerías artesanales en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-cerveza");
     const description =
       "36 sociedades cerveceras en Mendoza (2017–2026): el 72% nació entre 2017 y 2019 y la curva colapsó después de 2020. Perfil, geografía y cofundadores.";
     const canonical = `${siteUrl()}/informes/nicho-cerveza`;
@@ -2672,7 +2680,7 @@ seoRouter.get(
 
     const directorioReciclajeHtml = await entidadesReciclajeHtml();
 
-    const title = "Empresas de reciclaje en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-reciclaje");
     const description =
       "41 sociedades de reciclaje y economía circular en Mendoza (2018–2026): tres oleadas por material, de plásticos y chatarra a consultoras ambientales.";
     const canonical = `${siteUrl()}/informes/nicho-reciclaje`;
@@ -2749,7 +2757,7 @@ seoRouter.get(
 
     const directorioFideicomisosHtml = await entidadesFideicomisosHtml();
 
-    const title = "Empresas de fideicomisos en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-fideicomisos");
     const description =
       "63 sociedades de servicios de fideicomisos en Mendoza (2017–2026): el 79% declara actividad inmobiliaria o constructora, y ninguna es S.R.L.";
     const canonical = `${siteUrl()}/informes/nicho-fideicomisos`;
@@ -2852,7 +2860,7 @@ seoRouter.get(
 
     const directorioAgenciasViajesHtml = await entidadesAgenciasViajesHtml();
 
-    const title = "Agencias de viajes en Mendoza: 168 empresas | INGcome";
+    const title = titulo("/informes/nicho-agencias-viajes");
     const description =
       "168 agencias de viajes en Mendoza (2017–2026): la pandemia frenó la curva en 2020, pero el pico llegó en 2023 con 40 constituciones.";
     const canonical = `${siteUrl()}/informes/nicho-agencias-viajes`;
@@ -2934,7 +2942,7 @@ seoRouter.get(
 
     const directorioSeguridadPrivadaHtml = await entidadesSeguridadPrivadaHtml();
 
-    const title = "Empresas de seguridad privada en Mendoza | INGcome";
+    const title = titulo("/informes/nicho-seguridad-privada");
     const description =
       "136 empresas de seguridad privada en Mendoza (2017–2026): el único rubro de la serie sin caída en 2020, con 2024 y 2025 como sus años más altos.";
     const canonical = `${siteUrl()}/informes/nicho-seguridad-privada`;
@@ -3015,7 +3023,7 @@ seoRouter.get(
     const base = leerIndexHtml();
     if (!base) return next();
 
-    const title = "Mujeres que fundan empresas en Mendoza | INGcome";
+    const title = titulo("/informes/mujeres-fundadoras");
     const description =
       "El 31,5% de quienes participan en sociedades de Mendoza son mujeres, y cae cuanto más alto el rol: 27,9% entre socios y 21,2% en roles de decisión.";
     const canonical = `${siteUrl()}/informes/mujeres-fundadoras`;
@@ -3127,7 +3135,7 @@ seoRouter.get(
     const base = leerIndexHtml();
     if (!base) return next();
 
-    const title = "Actividades de las empresas de Mendoza (CLAE) | INGcome";
+    const title = titulo("/informes/actividades-clae");
     const description =
       "El 42,3% de las actividades CLAE declaradas en Mendoza son residuales (n.c.p.). Análisis de 11.918 sociedades: clusters, territorio y cobertura.";
     const canonical = `${siteUrl()}/informes/actividades-clae`;
@@ -3251,7 +3259,7 @@ seoRouter.get(
     const base = leerIndexHtml();
     if (!base) return next();
 
-    const title = "Análisis de redes de las sociedades de Mendoza | INGcome";
+    const title = titulo("/informes/analisis-redes");
     const description =
       "El registro societario de Mendoza como grafo: 12.004 componentes, un quiebre de conectividad en 2022 y dos estructuras que la centralidad encontró sola.";
     const canonical = `${siteUrl()}/informes/analisis-redes`;
@@ -3353,7 +3361,7 @@ seoRouter.get(
     const base = leerIndexHtml();
     if (!base) return next();
     const hub = await obtenerHub();
-    const title = "Directorio de sociedades de Mendoza | INGcome";
+    const title = titulo("/sociedades");
     const description = `Directorio de las ${hub.total.toLocaleString("es-AR")} sociedades de Mendoza publicadas en el Boletín Oficial, por departamento, año de constitución, actividad y orden alfabético.`;
     const contentHtml = `
     <main>
@@ -3463,10 +3471,10 @@ seoRouter.get(
 seoRouter.get(
   "/sitemap-directorio.xml",
   asyncHandler(async (_req: Request, res: Response) => {
-    const hub = await obtenerHub();
-    // /ia no es del directorio, pero es la única página suelta que conviene
-    // indexar y no justifica un sitemap propio.
-    const urls = [`${siteUrl()}/sociedades`, `${siteUrl()}/sociedades/recientes`, `${siteUrl()}/ia`];
+    const [hub, cifras] = await Promise.all([obtenerHub(), obtenerCifras()]);
+    // La home y /ia no son del directorio, pero son las únicas páginas
+    // sueltas que conviene indexar y no justifican un sitemap propio.
+    const urls = [`${siteUrl()}/sociedades`, `${siteUrl()}/sociedades/recientes`, `${siteUrl()}/ia`, `${siteUrl()}/acerca`];
     const grupos: Array<[TipoListado, EntradaHub[]]> = [
       ["departamento", hub.departamentos],
       ["anio", hub.anios],
@@ -3481,6 +3489,7 @@ seoRouter.get(
     }
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${siteUrl()}/</loc>${cifras.ultimoBoletin ? `<lastmod>${cifras.ultimoBoletin}</lastmod>` : ""}</url>
 ${urls.map((u) => `  <url><loc>${escapeHtml(u)}</loc></url>`).join("\n")}
 </urlset>`;
     res.type("application/xml").send(xml);
@@ -3495,7 +3504,7 @@ seoRouter.get("/ia", (_req: Request, res: Response, next) => {
   const base = leerIndexHtml();
   if (!base) return next();
   const urlMcp = `${siteUrl()}/mcp`;
-  const title = "Consultá INGcome desde Claude, ChatGPT y otros asistentes de IA | INGcome";
+  const title = titulo("/ia");
   const description =
     "Conectá tu asistente de IA a la base de sociedades de Mendoza: buscá sociedades, socios y autoridades, y obtené respuestas con link a cada ficha. Gratis y sin cuenta.";
   const canonical = `${siteUrl()}/ia`;
@@ -3528,16 +3537,307 @@ seoRouter.get("/ia", (_req: Request, res: Response, next) => {
   res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
 });
 
+// ---------------------------------------------------------------------------
+// Índice mensual (/informes/indice-mensual y /informes/indice-mensual/AAAA-MM).
+// Cada mes cerrado es una página indexable propia (archivo): es la que se
+// comparte y la que cita la prensa. Sin período = la última edición, con su
+// propio canonical (cambia cada mes). Método en indiceMensual.ts.
+
+function variacionTexto(v: number): string {
+  const pct = (v * 100).toLocaleString("es-AR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  return `${v > 0 ? "+" : ""}${pct} %`;
+}
+
+async function responderIndice(res: Response, next: () => void, periodoParam: string | null) {
+  const base = leerIndexHtml();
+  if (!base) return next();
+  const serie = await obtenerSerieIndice();
+  const periodo = periodoParam ?? serie.serie.at(-1)?.periodo;
+  if (!periodo) return next();
+  const e = await obtenerEdicionIndice(periodo);
+  if (!e) return next(); // la SPA muestra el 404
+
+  const mes = nombrePeriodo(periodo);
+  const [mesNombre] = mes.split(" de ");
+  const anio = Number(periodo.slice(0, 4));
+  const ruta = periodoParam ? `/informes/indice-mensual/${periodo}` : "/informes/indice-mensual";
+  const canonical = `${siteUrl()}${ruta}`;
+  const title = periodoParam ? tituloIndice(periodo) : titulo("/informes/indice-mensual");
+  const interanual =
+    e.variacionInteranual !== null
+      ? ` (${variacionTexto(e.variacionInteranual)} contra ${mesNombre} de ${anio - 1})`
+      : "";
+  const description = `En ${mes} se constituyeron ${e.total.toLocaleString("es-AR")} sociedades en Mendoza${interanual}, según los edictos del Boletín Oficial. Por tipo, por departamento y la lista completa.`;
+  const acumuladoVar =
+    e.acumuladoAnioAnterior && e.acumuladoAnioAnterior > 0
+      ? (e.acumuladoAnio - e.acumuladoAnioAnterior) / e.acumuladoAnioAnterior
+      : null;
+  const nota = NOTAS_PERIODO_INDICE[periodo];
+  const i = serie.serie.findIndex((p) => p.periodo === periodo);
+  const ultimos = serie.serie.slice(Math.max(0, i - 12), i + 1).reverse();
+
+  const contentHtml = `
+    <main>
+      <p><a href="/informes">Informes</a>${periodoParam ? ` / <a href="/informes/indice-mensual">Índice mensual</a>` : ""}</p>
+      <h1>${periodoParam ? `Sociedades constituidas en Mendoza en ${escapeHtml(mes)}` : "Índice mensual de sociedades constituidas en Mendoza"}</h1>
+      <p>${escapeHtml(BAJADA_INDICE)}</p>
+      <p><strong>Edición de ${escapeHtml(mes)}.</strong> Datos al boletín del ${escapeHtml(formatFecha(serie.referencia) ?? serie.referencia)}.</p>
+      <ul>
+        <li>Sociedades constituidas en ${escapeHtml(mesNombre!)}: ${e.total.toLocaleString("es-AR")} (${e.ediciones} ediciones del Boletín).</li>
+        ${e.mismoMesAnioAnterior !== null ? `<li>${escapeHtml(mesNombre!)} de ${anio - 1}: ${e.mismoMesAnioAnterior.toLocaleString("es-AR")}${e.variacionInteranual !== null ? ` (${variacionTexto(e.variacionInteranual)})` : ""}.</li>` : ""}
+        <li>Enero a ${escapeHtml(mesNombre!)} de ${anio}: ${e.acumuladoAnio.toLocaleString("es-AR")}${acumuladoVar !== null ? ` (${variacionTexto(acumuladoVar)} contra el mismo período de ${anio - 1})` : ""}.</li>
+        <li>Puesto ${e.puestoMismoMes} entre los ${e.aniosComparados} meses de ${escapeHtml(mesNombre!)} desde 2017${e.esMaximoSerie ? "; el mes con más constituciones de toda la serie" : ""}.</li>
+      </ul>
+      ${nota ? `<p><strong>Atención:</strong> ${escapeHtml(nota)}</p>` : ""}
+      <h2>Últimos meses</h2>
+      <table>
+        <thead><tr><th>Mes</th><th>Sociedades</th><th>Contra el mismo mes del año anterior</th></tr></thead>
+        <tbody>${ultimos
+          .map(
+            (p) =>
+              `<tr><td><a href="/informes/indice-mensual/${p.periodo}">${escapeHtml(nombrePeriodo(p.periodo))}</a></td><td>${p.total}</td><td>${p.variacionInteranual !== null ? variacionTexto(p.variacionInteranual) : "—"}</td></tr>`,
+          )
+          .join("")}</tbody>
+      </table>
+      <h2>Por tipo de sociedad</h2>
+      <ul>${e.porTipo.map((t) => `<li>${escapeHtml(t.tipo)}: ${t.cantidad}</li>`).join("")}</ul>
+      <h2>Por departamento</h2>
+      <ul>${e.porDepartamento.map((d) => `<li><a href="/sociedades/departamento/${slugDepartamento(d.nombre)}">${escapeHtml(d.nombre)}</a>: ${d.cantidad}</li>`).join("")}${e.sinDepartamento ? `<li>Sin domicilio cargado: ${e.sinDepartamento}</li>` : ""}</ul>
+      <h2>Las ${e.total.toLocaleString("es-AR")} sociedades de ${escapeHtml(mes)}</h2>
+      <ul>${e.sociedades.map((x) => `<li><a href="/sociedad/${x.id}">${escapeHtml(x.nombre)}</a>${x.departamento ? ` (${escapeHtml(x.departamento)})` : ""}</li>`).join("")}</ul>
+      <p>${e.anterior ? `<a href="/informes/indice-mensual/${e.anterior}">← ${escapeHtml(nombrePeriodo(e.anterior))}</a>` : ""} ${e.siguiente ? `<a href="/informes/indice-mensual/${e.siguiente}">${escapeHtml(nombrePeriodo(e.siguiente))} →</a>` : ""}</p>
+      <h2>Metodología</h2>
+      ${METODOLOGIA_INDICE.map((m) => `<p><strong>${escapeHtml(m.titulo)}</strong> ${escapeHtml(m.texto)}</p>`).join("")}
+      <p>Más en <a href="/acerca#metodologia">metodología</a>.</p>
+    </main>
+  `.trim();
+
+  // Dataset: la serie completa es un dato citable (Google Dataset Search).
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: NOMBRE_INFORME["indice-mensual"],
+    description: BAJADA_INDICE,
+    url: `${siteUrl()}/informes/indice-mensual`,
+    temporalCoverage: `2017-02/${serie.serie.at(-1)?.periodo ?? periodo}`,
+    spatialCoverage: { "@type": "Place", name: "Provincia de Mendoza, Argentina" },
+    creator: { "@type": "Organization", name: "INGcome", url: siteUrl() },
+    isBasedOn: "https://boletinoficial.mendoza.gov.ar/",
+    inLanguage: "es-AR",
+    dateModified: serie.referencia,
+  };
+
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderHtml(base, { title, description, canonical, noindex: false, jsonLd, contentHtml }));
+}
+
+seoRouter.get(
+  "/informes/indice-mensual",
+  asyncHandler(async (_req: Request, res: Response, next) => responderIndice(res, next, null)),
+);
+
+seoRouter.get(
+  "/informes/indice-mensual/:periodo(\\d{4}-\\d{2})",
+  asyncHandler(async (req: Request, res: Response, next) => responderIndice(res, next, String(req.params.periodo))),
+);
+
+// /acerca: quiénes somos, metodología y cómo citarnos. Textos compartidos
+// con la página React (paginasTextos.ts).
+seoRouter.get("/acerca", (_req: Request, res: Response, next) => {
+  const base = leerIndexHtml();
+  if (!base) return next();
+  const canonical = `${siteUrl()}/acerca`;
+  const description =
+    "Quién hace INGcome, de dónde salen los datos, cómo se procesan, qué limitaciones tienen y cómo citar la base y los informes.";
+  const contentHtml = `
+    <main>
+      <h1>Sobre INGcome</h1>
+      ${ACERCA_SECCIONES.map(
+        (s) => `<section id="${s.id}"><h2>${escapeHtml(s.titulo)}</h2>${s.parrafos.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</section>`,
+      ).join("")}
+      <h2>Contacto</h2>
+      <p><a href="mailto:${EMAIL_PRIVACIDAD}">${EMAIL_PRIVACIDAD}</a></p>
+    </main>
+  `.trim();
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderHtml(base, { title: titulo("/acerca"), description, canonical, noindex: false, contentHtml }));
+});
+
+// ---------------------------------------------------------------------------
+// Home ("/"): antes la servía express.static con el index.html pelado (sin
+// canonical, Open Graph, JSON-LD ni contenido), así que para las vistas
+// previas de WhatsApp/LinkedIn y los crawlers que no ejecutan JS la página
+// más importante del sitio estaba vacía y no enlazaba a ninguna otra.
+// Ver docs/plan_mejora_landing.md §5.1.
+//
+// El bloque de últimas constituciones es lo más valioso para SEO: le da al
+// crawler un camino diario desde la página con más autoridad hasta las
+// fichas nuevas. Solo sociedades, nunca personas (Ley 25.326).
+// ---------------------------------------------------------------------------
+
+const RECIENTES_HOME = 20;
+const INFORMES_HOME = [
+  "departamentos-mas-activos",
+  "red-societaria",
+  "economia",
+  "pandemia",
+  "analisis-redes",
+  "mujeres-fundadoras",
+  "actividades-clae",
+];
+seoRouter.get(
+  "/",
+  asyncHandler(async (_req: Request, res: Response, next) => {
+    const base = leerIndexHtml();
+    if (!base) return next();
+    const [cifras, hub, hoy] = await Promise.all([obtenerCifras(), obtenerHub(), obtenerMendozaHoy()]);
+
+    const canonical = `${siteUrl()}/`;
+    const title = titulo("/");
+    const nSociedades = cifras.sociedades.toLocaleString("es-AR");
+    const description = `Buscá entre las ${nSociedades} sociedades de Mendoza: socios, autoridades y actos publicados en el Boletín Oficial desde 2017, actualizado cada mañana hábil. Gratis.`;
+    const ultimo = cifras.ultimoBoletin;
+    const anioActual = ultimo ? Number(ultimo.slice(0, 4)) : new Date().getFullYear();
+
+    const itemsRecientes = hoy.ultimas
+      .slice(0, RECIENTES_HOME)
+      .map((it) => {
+        const detalle = [it.tipo, it.departamento, `publicada el ${formatFecha(it.publicada)}`]
+          .filter(Boolean)
+          .join(" · ");
+        return `<li><a href="/sociedad/${escapeHtml(it.id)}">${escapeHtml(it.nombre)}</a> — ${escapeHtml(detalle)}</li>`;
+      })
+      .join("");
+    const deptos30 = hoy.porDepartamento
+      .map(
+        (d) =>
+          `<li><a href="/sociedades/departamento/${escapeHtml(slugDepartamento(d.nombre))}">${escapeHtml(d.nombre)}</a>: ${d.cantidad.toLocaleString("es-AR")}</li>`,
+      )
+      .join("");
+
+    const informes = [
+      { href: `/informes/anuario-${anioActual}`, texto: `Anuario ${anioActual}: sociedades constituidas en Mendoza` },
+      ...INFORMES_HOME.filter((s) => NOMBRE_INFORME[s]).map((s) => ({
+        href: `/informes/${s}`,
+        texto: NOMBRE_INFORME[s]!,
+      })),
+    ];
+
+    const contentHtml = `
+    <main>
+      <h1>${escapeHtml(HERO_TITULO)}</h1>
+      <p>${escapeHtml(HERO_BAJADA)}</p>
+      <h2>La base, en números</h2>
+      <ul>
+        <li>${nSociedades} sociedades registradas</li>
+        <li>${cifras.personas.toLocaleString("es-AR")} personas con participación societaria</li>
+        <li>${hoy.ultimos30.toLocaleString("es-AR")} sociedades nuevas en los últimos 30 días (${hoy.ultimos7.toLocaleString("es-AR")} en los últimos 7)</li>
+        ${ultimo ? `<li>Actualizado al boletín del ${formatFecha(ultimo)}. Se actualiza cada mañana de lunes a viernes.</li>` : ""}
+      </ul>
+      <p><a href="/sociedades">Directorio de sociedades de Mendoza</a>, por departamento, año, actividad o letra.</p>
+      <h2>Mendoza hoy</h2>
+      ${itemsRecientes ? `<h3>Las últimas sociedades publicadas</h3><ul>${itemsRecientes}</ul><p><a href="/sociedades/recientes">Ver las constituidas recientemente</a></p>` : ""}
+      ${deptos30 ? `<h3>Sociedades nuevas de los últimos 30 días, por departamento</h3><ul>${deptos30}</ul>` : ""}
+      ${listaHubHtml("Sociedades por departamento", "departamento", hub.departamentos)}
+      <h2>Informes</h2>
+      <ul>${informes.map((l) => `<li><a href="${escapeHtml(l.href)}">${escapeHtml(l.texto)}</a></li>`).join("")}</ul>
+      <p><a href="/informes">Todos los informes</a></p>
+      <h2>Qué podés hacer</h2>
+      <ul>
+        <li>Ver la ficha de cada sociedad: socios, autoridades designadas, capital, objeto social y domicilio, con link al edicto del Boletín.</li>
+        <li><a href="/notificaciones">Crear alertas por mail</a> para una sociedad, una persona o un CUIT que todavía no está en la base.</li>
+        <li>Descargar fichas e informes en PDF y Excel, con una cuenta gratis.</li>
+        <li><a href="/ia">Consultar la base desde Claude, ChatGPT u otro asistente de IA</a>, gratis y sin cuenta.</li>
+      </ul>
+      <h2>Por qué INGcome</h2>
+      <ul>
+        <li><strong>Mendoza, a fondo.</strong> Leemos el Boletín Oficial de Mendoza edicto por edicto desde 2017, con socios y autoridades de casi todas las sociedades y link al edicto que los publicó.</li>
+        <li><strong>Análisis, no solo fichas.</strong> Anuarios que se actualizan solos, estudios con el método explicado y nichos sectoriales.</li>
+        <li><strong>Gratis, sin publicidad y sin muro.</strong> La ficha completa se ve sin cuenta.</li>
+        <li><strong>Tu IA, sin claves ni créditos.</strong> El servidor MCP es abierto.</li>
+        <li><strong>Privacidad como regla.</strong> Las fichas de personas no se indexan, no calculamos puntajes de riesgo y atendemos cada pedido de baja (Ley 25.326).</li>
+      </ul>
+      <h2>Para quién</h2>
+      <ul>
+        <li>Estudios contables: alertas sobre la cartera de clientes.</li>
+        <li>Escribanías y abogados: ficha con link al edicto y descarga en PDF.</li>
+        <li>Prospección comercial: <a href="/sociedades/recientes">las sociedades nuevas</a>, apenas se publican.</li>
+        <li>Prensa e investigación: <a href="/informes">anuarios y estudios</a> con método y fuentes.</li>
+        <li>Instituciones y municipios: <a href="/informes#pedir-informe">informes a medida</a>.</li>
+        <li>Plataformas y desarrolladores: <a href="/ia">servidor MCP abierto</a>.</li>
+      </ul>
+      <h2>Preguntas frecuentes</h2>
+      ${PREGUNTAS_FRECUENTES.map((p) => `<h3>${escapeHtml(p.q)}</h3><p>${escapeHtml(p.a)}</p>`).join("")}
+      <p><a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a></p>
+    </main>`.trim();
+
+    const organizacion = {
+      "@type": "Organization",
+      "@id": `${siteUrl()}/#organizacion`,
+      name: "INGcome",
+      url: canonical,
+      logo: `${siteUrl()}/brand/imagotipo-color.svg`,
+      email: EMAIL_PRIVACIDAD,
+    };
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        organizacion,
+        {
+          // Para el nombre del sitio en los resultados de Google. Sin
+          // SearchAction: Google dejó de usarlo en noviembre de 2024.
+          "@type": "WebSite",
+          "@id": `${siteUrl()}/#sitio`,
+          name: "INGcome",
+          alternateName: "INGcome: sociedades de Mendoza",
+          url: canonical,
+          inLanguage: "es-AR",
+          publisher: { "@id": organizacion["@id"] },
+        },
+        {
+          "@type": "Dataset",
+          name: "Sociedades comerciales de Mendoza publicadas en el Boletín Oficial",
+          description: `Sociedades constituidas en la provincia de Mendoza (Argentina) con sus socios, autoridades, capital, domicilio y actos societarios, extraídos de los edictos del Boletín Oficial de Mendoza desde enero de 2017. ${nSociedades} sociedades, actualizado cada día hábil.`,
+          url: canonical,
+          inLanguage: "es-AR",
+          temporalCoverage: `2017-01/${ultimo ?? anioActual}`,
+          spatialCoverage: { "@type": "Place", name: "Provincia de Mendoza, Argentina" },
+          creator: { "@id": organizacion["@id"] },
+          isBasedOn: "Boletín Oficial de la Provincia de Mendoza",
+          ...(ultimo ? { dateModified: ultimo } : {}),
+        },
+      ],
+    };
+
+    res.set("Content-Type", "text/html; charset=utf-8");
+    res.send(renderHtml(base, { title, description, canonical, noindex: false, jsonLd, contentHtml }));
+  }),
+);
+
+// Los buscadores grandes pueden entrar a /persona/ para LEER el noindex: si
+// robots.txt los bloquea, nunca lo ven, y una URL bloqueada pero enlazada
+// (las fichas de sociedad enlazan a sus socios) puede quedar indexada igual,
+// con el nombre del link como título. Google aplica solo el grupo más
+// específico para su user agent, por eso ese grupo repite los demás Disallow.
+// El resto de los bots (crawlers de IA incluidos) sigue sin poder entrar.
+const DISALLOW_COMUNES = [
+  "Disallow: /admin",
+  "Disallow: /login",
+  "Disallow: /registro",
+  "Disallow: /notificaciones",
+  "Disallow: /olvide-contrasena",
+  "Disallow: /restablecer-contrasena",
+];
+
 seoRouter.get("/robots.txt", (_req: Request, res: Response) => {
   res.type("text/plain").send(
     [
+      "User-agent: Googlebot",
+      "User-agent: Bingbot",
+      ...DISALLOW_COMUNES,
+      "",
       "User-agent: *",
-      "Disallow: /admin",
-      "Disallow: /login",
-      "Disallow: /registro",
-      "Disallow: /notificaciones",
-      "Disallow: /olvide-contrasena",
-      "Disallow: /restablecer-contrasena",
+      ...DISALLOW_COMUNES,
       "Disallow: /persona/",
       "",
       `Sitemap: ${siteUrl()}/sitemap.xml`,
@@ -3561,9 +3861,11 @@ INGcome estructura constituciones, modificaciones y demás actos societarios pub
 
 ## Páginas principales
 
-- [${siteUrl()}](${siteUrl()}): búsqueda de sociedades por nombre o CUIT/DNI.
+- [${siteUrl()}](${siteUrl()}): búsqueda de sociedades por nombre o CUIT, últimas constituciones y directorio por departamento.
 - [${siteUrl()}/busqueda-avanzada](${siteUrl()}/busqueda-avanzada): búsqueda filtrada por rubro, departamento y fecha de constitución.
 - [${siteUrl()}/informes](${siteUrl()}/informes): estudios agregados y series de datos por rubro, incluida una serie de informes sectoriales (café, cerveza artesanal, cannabis, energías renovables, arquitectura, y más).
+- [${siteUrl()}/informes/indice-mensual](${siteUrl()}/informes/indice-mensual): índice mensual de sociedades constituidas en Mendoza desde 2017, con una página por mes (/informes/indice-mensual/AAAA-MM).
+- [${siteUrl()}/acerca](${siteUrl()}/acerca): quiénes somos, metodología y cómo citar la base.
 
 ## Acceso para asistentes de IA (MCP)
 
@@ -3622,7 +3924,19 @@ seoRouter.get(
       ),
     ]);
 
+    // Índice mensual: cada mes cerrado es una página fija; su lastmod es el
+    // último día del mes siguiente (cuando ya entraron las republicaciones),
+    // o la última carga si todavía no pasó.
+    const indice = await obtenerSerieIndice();
+    const finMesSiguiente = (periodo: string) => {
+      const [a, m] = periodo.split("-").map(Number);
+      const d = new Date(Date.UTC(a!, m! + 1, 0)).toISOString().slice(0, 10);
+      return d < indice.referencia ? d : indice.referencia;
+    };
+
     const entradas: Array<{ ruta: string; lastmod: string | null }> = [
+      { ruta: "/informes/indice-mensual", lastmod: indice.referencia },
+      ...indice.serie.map((p) => ({ ruta: `/informes/indice-mensual/${p.periodo}`, lastmod: finMesSiguiente(p.periodo) })),
       { ruta: "/informes/departamentos-mas-activos", lastmod: depto[0]?.lastmod ?? null },
       { ruta: "/informes/red-societaria", lastmod: ultimaCarga[0]?.lastmod ?? null },
       ...Object.entries(FECHA_ESTUDIO).map(([slug, fecha]) => ({ ruta: `/informes/${slug}`, lastmod: fecha })),

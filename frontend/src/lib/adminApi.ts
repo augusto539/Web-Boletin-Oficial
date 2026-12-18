@@ -66,6 +66,8 @@ export interface UsuarioAdmin {
 export interface LeadAdmin {
   id: string;
   mail: string;
+  /** radiografia | indice_mensual | radar_pro | autoridades_vigentes (migración 062). */
+  lista: string;
   creadoEl: string;
 }
 

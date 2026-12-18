@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { FlechaIcon } from "./FlechaIcon";
 import { Logo } from "./Logo";
-import { EMAIL_BAJA_DATOS, FUENTES } from "../lib/constantes";
+import { EMAIL_BAJA_DATOS, EMAIL_CONTACTO, FUENTES } from "../lib/constantes";
 
 export function Footer() {
   return (
@@ -24,11 +24,37 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link to="/informes" className="text-white/80 underline-offset-4 hover:underline">
+                Informes y anuarios
+              </Link>
+            </li>
+            <li>
+              <Link to="/notificaciones" className="text-white/80 underline-offset-4 hover:underline">
+                Alertas por mail
+              </Link>
+            </li>
+            <li>
+              <Link to="/informes/indice-mensual" className="text-white/80 underline-offset-4 hover:underline">
+                Índice mensual
+              </Link>
+            </li>
+            <li>
+              <Link to="/acerca" className="text-white/80 underline-offset-4 hover:underline">
+                Quiénes somos, metodología y cómo citarnos
+              </Link>
+            </li>
+            <li>
               <Link to="/ia" className="text-white/80 underline-offset-4 hover:underline">
                 Consultá desde tu asistente de IA
               </Link>
             </li>
           </ul>
+          <p className="mt-4 text-sm text-white/60">
+            Contacto:{" "}
+            <a href={`mailto:${EMAIL_CONTACTO}`} className="text-white/90 underline underline-offset-4">
+              {EMAIL_CONTACTO}
+            </a>
+          </p>
           <div className="mt-4 flex gap-4 text-sm">
             <Link to="/terminos" className="text-white/60 underline-offset-4 hover:underline">
               Términos

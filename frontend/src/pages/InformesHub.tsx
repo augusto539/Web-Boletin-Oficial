@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FuenteDatos } from "../components/FuenteDatos";
 import { Reveal } from "../components/Reveal";
 import { obtenerAniosDisponibles } from "../lib/informesApi";
+import { scrollToSection } from "../lib/scroll";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:5050";
 
@@ -87,6 +88,15 @@ const NICHOS = [
 
 export default function InformesHub() {
   const [anios, setAnios] = useState<number[]>([]);
+  const { hash } = useLocation();
+
+  // /informes#pedir-informe (lo enlaza la landing): App.tsx sube al tope en
+  // cada navegación, así que el salto al formulario va un poco después.
+  useEffect(() => {
+    if (hash !== "#pedir-informe") return;
+    const timer = setTimeout(() => scrollToSection("#pedir-informe"), 150);
+    return () => clearTimeout(timer);
+  }, [hash]);
 
   useEffect(() => {
     obtenerAniosDisponibles()
@@ -124,6 +134,16 @@ export default function InformesHub() {
             situación de hoy.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Link
+              to="/informes/indice-mensual"
+              className="block rounded-3xl bg-vino p-6 text-white shadow-sm transition-shadow hover:shadow-md sm:col-span-2"
+            >
+              <h3 className="text-lg font-bold">Índice mensual de sociedades constituidas</h3>
+              <p className="mt-2 text-sm text-white/80">
+                Cuántas sociedades se crean cada mes, contra el mismo mes del año
+                anterior. Con archivo de todas las ediciones desde 2017.
+              </p>
+            </Link>
             <Link
               to="/informes/departamentos-mas-activos"
               className="block rounded-3xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
@@ -303,7 +323,7 @@ function PedirInforme() {
   }
 
   return (
-    <div className="rounded-3xl bg-white p-8 shadow-sm">
+    <div id="pedir-informe" className="rounded-3xl bg-white p-8 shadow-sm">
       <h2 className="text-2xl font-bold">¿Qué informe estás buscando?</h2>
       <p className="mt-2 max-w-xl text-carbon/60">
         Si hay un rubro, un dato o una zona de Mendoza que te gustaría ver

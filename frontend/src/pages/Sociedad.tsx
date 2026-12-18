@@ -22,6 +22,7 @@ import {
   SIN_DATO,
 } from "../lib/format";
 import { SOCIEDAD, type Acto, type Actividad, type DataSociedad, type Vinculo } from "../lib/queries";
+import { useTitulo } from "../lib/useTitulo";
 
 // Cargado bajo demanda: arrastra Cytoscape (~435 KB), y el grafo es lo
 // último de la ficha, bien abajo del fold. Importado estático metía toda esa
@@ -37,6 +38,8 @@ export default function Sociedad() {
     variables: { id },
     skip: !id,
   });
+  const s = data?.sociedadById;
+  useTitulo(s ? (s.cuit ? `${s.nombre} — CUIT ${formatCuit(s.cuit)} | INGcome` : `${s.nombre} | INGcome`) : null);
 
   if (loading) {
     return (

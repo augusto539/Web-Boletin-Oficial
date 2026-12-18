@@ -8,6 +8,7 @@ import { FlechaIcon } from "../components/FlechaIcon";
 import { PosicionEnRed } from "../components/PosicionEnRed";
 import { Reveal } from "../components/Reveal";
 import { SearchBox } from "../components/SearchBox";
+import { useTitulo } from "../lib/useTitulo";
 import { registrarDescarga } from "../lib/descargasApi";
 import {
   cuit as formatCuit,
@@ -33,6 +34,8 @@ export default function Persona() {
     variables: { id },
     skip: !id,
   });
+  const p = data?.personaFisicaById;
+  useTitulo(p ? `${p.nombre} | INGcome` : null);
 
   if (loading) {
     return (

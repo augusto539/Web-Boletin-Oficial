@@ -5,6 +5,7 @@ import { Nav } from "./components/Nav";
 import { RutaAdmin } from "./components/RutaAdmin";
 import { RutaSoloAdminSiActivo } from "./components/RutaSoloAdminSiActivo";
 import { iniciarAnalytics, trackPageview } from "./lib/analytics";
+import { tituloPorRuta } from "./lib/paginasTextos";
 import { lenis } from "./lib/scroll";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
@@ -78,6 +79,8 @@ const Privacidad = lazy(() => import("./pages/Privacidad"));
 const Registro = lazy(() => import("./pages/Registro"));
 const Terminos = lazy(() => import("./pages/Terminos"));
 const ConectarIA = lazy(() => import("./pages/ConectarIA"));
+const InformeIndiceMensual = lazy(() => import("./pages/InformeIndiceMensual"));
+const Acerca = lazy(() => import("./pages/Acerca"));
 const RestablecerContrasena = lazy(
   () => import("./pages/RestablecerContrasena"),
 );
@@ -99,8 +102,13 @@ export default function App() {
   }, []);
 
   // Al cambiar de página, volver arriba (inmediato, sin animación).
+  // El título va ANTES del pageview: sin esto la pestaña quedaba con el
+  // título de la primera página cargada y GA4 registraba ese mismo
+  // page_title en todas las navegaciones internas. Las fichas y listados lo
+  // completan después con useTitulo, cuando llegan sus datos.
   useEffect(() => {
     lenis.scrollTo(0, { immediate: true });
+    document.title = tituloPorRuta(pathname);
     trackPageview(pathname);
   }, [pathname]);
 
@@ -228,11 +236,14 @@ export default function App() {
           <Route path="/informes/red-societaria" element={<InformeRedSocietaria />} />
           <Route path="/informes/pandemia" element={<InformePandemia />} />
           <Route path="/informes/economia" element={<InformeMacro />} />
+          <Route path="/informes/indice-mensual" element={<InformeIndiceMensual />} />
+          <Route path="/informes/indice-mensual/:periodo" element={<InformeIndiceMensual />} />
           <Route path="/informes/:anuarioSlug" element={<InformeAnuario />} />
           <Route path="/notificaciones" element={<Notificaciones />} />
           <Route path="/terminos" element={<Terminos />} />
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/ia" element={<ConectarIA />} />
+          <Route path="/acerca" element={<Acerca />} />
           <Route
             path="/admin"
             element={

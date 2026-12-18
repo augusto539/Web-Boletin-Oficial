@@ -1,6 +1,6 @@
 import { useLazyQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { cuit as formatCuit, fecha } from "../lib/format";
 import {
@@ -305,9 +305,12 @@ function NuevaNotificacion({
   mail: string;
 }) {
   const [tipo, setTipo] = useState<TipoEntidad>("sociedad");
-  const [termino, setTermino] = useState("");
+  // ?documento=… viene del buscador de la landing cuando un CUIT no está en
+  // la base ("Avisame si aparece"): arranca con el CUIT ya escrito.
+  const [params] = useSearchParams();
+  const [termino, setTermino] = useState(() => params.get("documento") ?? "");
   const modo: ModoBusqueda = pareceCuitODni(termino) ? "cuit" : "nombre";
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(() => params.has("documento"));
   const [confirmacion, setConfirmacion] = useState("");
   const [nombreManual, setNombreManual] = useState("");
   const contenedor = useRef<HTMLDivElement>(null);

@@ -4,11 +4,13 @@ Salida: frontend/public/og/<slug>.png, más informe.png (genérica de informes)
 y sitio.png (resto del sitio). Vite las copia a dist/og/ y seo.ts las usa si
 existen. Volver a correrlo al agregar un informe o cambiarle el nombre:
 
-    python3 frontend/scripts/generar_og.py
+    python3 frontend/scripts/generar_og.py               # todas
+    python3 frontend/scripts/generar_og.py indice-mensual  # solo esas
 
 Requiere Pillow y macOS (qlmanage rasteriza el logo SVG de public/brand).
 """
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -46,6 +48,7 @@ INFORMES = {
     "mujeres-fundadoras": ("Estudio", "Las mujeres que fundan empresas en Mendoza", "Quién participa en las sociedades, y en qué rol"),
     "actividades-clae": ("Estudio", "Qué hacen realmente las empresas mendocinas", "Anatomía del nomenclador CLAE"),
     "analisis-redes": ("Estudio", "El mapa oculto de las sociedades mendocinas", "Análisis de redes del registro societario"),
+    "indice-mensual": ("Índice mensual", "Sociedades constituidas en Mendoza, mes a mes", "Con archivo de cada edición desde 2017"),
     "directorio": ("Directorio", "Directorio de sociedades de Mendoza", "Por departamento, año, actividad y letra"),
 }
 for anio in range(2017, 2027):
@@ -105,6 +108,8 @@ def tarjeta(etiqueta, titulo, bajada, marca):
 if __name__ == "__main__":
     SALIDA.mkdir(parents=True, exist_ok=True)
     marca = logo()
-    for slug, (etq, tit, baj) in INFORMES.items():
+    elegidos = sys.argv[1:] or list(INFORMES)
+    for slug in elegidos:
+        etq, tit, baj = INFORMES[slug]
         tarjeta(etq, tit, baj, marca).save(SALIDA / f"{slug}.png", optimize=True)
-    print(f"{len(INFORMES)} imágenes en {SALIDA}")
+    print(f"{len(elegidos)} imágenes en {SALIDA}")

@@ -34,6 +34,12 @@ es la pública.
 
 ### 1.2 Publicar la clave pública en el sitio
 
+Ojo: el deploy de GitHub Actions **no copia** `docker-compose.prod.yml` al
+servidor (solo baja la imagen nueva). Si la copia del servidor no tiene la
+línea `MCP_REGISTRY_AUTH: ${MCP_REGISTRY_AUTH:-}` en `environment:` del
+servicio `app`, hay que agregarla a mano (o copiar el archivo del repo, que ya
+la tiene); si no, la variable del `.env` nunca llega al contenedor.
+
 En el `.env` de producción (`/home/ubuntu/app/.env`, el que lee
 `docker-compose.prod.yml`), agregar la línea impresa, entre comillas:
 
@@ -41,7 +47,15 @@ En el `.env` de producción (`/home/ubuntu/app/.env`, el que lee
 MCP_REGISTRY_AUTH="v=MCPv1; k=ed25519; p=<la clave pública>"
 ```
 
-Recrear el contenedor (`docker compose -f docker-compose.prod.yml up -d app`)
+Recrear el contenedor con la misma imagen que está corriendo (el servidor no
+tiene `:latest` local ni sesión en ghcr.io fuera del deploy, así que un `up`
+a secas falla):
+
+```bash
+APP_IMAGE=$(docker inspect -f '{{.Config.Image}}' app-app-1) \
+  docker compose -f docker-compose.prod.yml up -d --pull never --wait app
+```
+
 y comprobar (tiene que dar 200 y la línea):
 
 ```bash

@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { trackEvent } from "../../lib/analytics";
 import { useAuth } from "../../lib/auth";
 
 // Extraído de pages/Registro.tsx para reusar tanto en la página completa
@@ -20,6 +21,9 @@ export function FormRegistro({ onExito }: { onExito: () => void }) {
     setEnviando(true);
     try {
       await registro(nombre, mail, contrasena);
+      // Evento recomendado de GA4. `origen` distingue la página /registro del
+      // modal que aparece antes de una descarga o una alerta.
+      trackEvent("sign_up", { method: "email", origen: window.location.pathname });
       onExito();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos crear la cuenta.");

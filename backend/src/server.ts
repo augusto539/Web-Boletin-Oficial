@@ -21,6 +21,8 @@ import {
 } from "./configuracion.js";
 import { descargasRouter } from "./descargas.js";
 import { directorioRouter } from "./directorio.js";
+import { mendozaHoyRouter } from "./mendozaHoy.js";
+import { indiceMensualRouter } from "./indiceMensual.js";
 import { historialRouter } from "./historial.js";
 import { informesPublicoRouter, recalcularInformes } from "./informes.js";
 import { informesNichoRouter } from "./informesNicho.js";
@@ -144,6 +146,8 @@ app.use("/api/informes", informesPublicoRouter);
 app.use("/api/informes/nicho", informesNichoRouter);
 app.use("/api/notificaciones", notificacionesRouter);
 app.use("/api/directorio", directorioRouter);
+app.use("/api/mendoza-hoy", mendozaHoyRouter);
+app.use("/api/indice-mensual", indiceMensualRouter);
 
 // "Modo solo administradores" (tab Configuración de /admin): bloquea la
 // búsqueda avanzada para cualquiera que no sea admin. El front también
