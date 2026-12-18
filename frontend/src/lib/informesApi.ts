@@ -46,6 +46,14 @@ export interface Anuario {
   tipoSociedad: { tipo: string; cantidad: number }[];
   actividadesTop10: { grupoClae: string; cantidad: number }[];
   departamentos: { departamentoId: number; nombre: string; cantidad: number }[];
+  // Departamento × tipo societario, del cubo de constituciones (backend
+  // anuarioCruce.ts). Columnas fijas: S.A.S., S.A., S.R.L. y "Otros".
+  departamentoTipo: {
+    columnas: string[];
+    filas: { departamento: string; valores: number[]; total: number }[];
+    totales: number[];
+    total: number;
+  };
 }
 
 async function get<T>(path: string): Promise<T> {

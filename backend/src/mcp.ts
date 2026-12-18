@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import * as z from "zod";
 import { pool as poolAuth } from "./auth.js";
 import { modoSoloAdminActivo } from "./configuracion.js";
-import { SQL_CONSTITUCIONES } from "./constituciones.js";
+import { PRIMER_ANIO_ANUARIO } from "./constituciones.js";
 
 // Servidor MCP público de INGcome (ver docs/plan_servidor_mcp.md): deja que
 // Claude, ChatGPT y otros asistentes consulten la base y lleven al usuario a
@@ -110,10 +110,29 @@ const FUENTE =
 
 // ── Consultas ───────────────────────────────────────────────────────────────
 
+// Fecha de constitución con el criterio de los anuarios (constituciones.ts):
+// la del contrato, salvo que sea imposible (hay años 2027, 2201… por errores
+// del edicto), y si no, la primera publicación del edicto de constitución.
+const SQL_FECHA_CONSTITUCION = `COALESCE(
+    CASE WHEN s.fecha_constitucion <= current_date THEN s.fecha_constitucion END,
+    (SELECT min(a.fecha_publicacion) FROM actos a JOIN tipos_acto ta ON ta.id = a.tipo_acto_id
+      WHERE a.sociedad_id = s.id AND ta.nombre = 'Constitucion'))`;
+
+// Ficha sin ningún acto ni vínculo (~830 en producción): la sociedad está en
+// la base pero no tiene ningún edicto procesado. Se marca y va al final de
+// las búsquedas, para que el asistente no la tome por la sociedad buscada
+// teniendo otra con datos, ni invente por qué está vacía.
+const SQL_FICHA_VACIA = `(NOT EXISTS (SELECT 1 FROM vinculos v WHERE v.sociedad_id = s.id)
+    AND NOT EXISTS (SELECT 1 FROM actos a WHERE a.sociedad_id = s.id))`;
+
+const NOTA_FICHA_VACIA =
+  "sin_datos_publicados: INGcome tiene la sociedad registrada pero ningún edicto procesado (ni socios, ni actos). Es un faltante de la base: no significa que no tenga socios ni que sea anterior a 2017.";
+
 const SELECT_RESUMEN_SOCIEDAD = `
   s.id::text, s.nombre, s.cuit, ts.nombre AS tipo,
-  to_char(s.fecha_constitucion, 'YYYY-MM-DD') AS fecha_constitucion,
+  to_char(${SQL_FECHA_CONSTITUCION}, 'YYYY-MM-DD') AS fecha_constitucion,
   dep.nombre AS departamento,
+  ${SQL_FICHA_VACIA} AS vacia,
   (SELECT ta.nombre FROM actos a JOIN tipos_acto ta ON ta.id = a.tipo_acto_id
     WHERE a.sociedad_id = s.id AND a.tipo_acto_id IN (4, 5, 20, 21)
     ORDER BY a.fecha_publicacion DESC NULLS LAST LIMIT 1) AS disolucion_o_concurso`;
@@ -131,6 +150,7 @@ interface FilaResumen {
   tipo: string | null;
   fecha_constitucion: string | null;
   departamento: string | null;
+  vacia: boolean;
   disolucion_o_concurso: string | null;
 }
 
@@ -143,6 +163,7 @@ function resumen(f: FilaResumen) {
     fecha_constitucion: f.fecha_constitucion,
     departamento: f.departamento,
     ...(f.disolucion_o_concurso && { publicacion_de: f.disolucion_o_concurso }),
+    ...(f.vacia && { sin_datos_publicados: true }),
     url: urlSociedad(f.id),
   };
 }
@@ -160,7 +181,7 @@ async function buscarSociedades(a: {
     params.push(v);
     return `$${params.length}`;
   };
-  let orden = "s.nombre";
+  let orden = "vacia, s.nombre";
 
   if (a.cuit) {
     const digitos = a.cuit.replace(/\D/g, "");
@@ -172,14 +193,18 @@ async function buscarSociedades(a: {
     filtros.push(
       `(s.nombre_normalizado % upper(unaccent(${t})) OR upper(unaccent(${t})) <% s.nombre_normalizado)`,
     );
+    // La ficha vacía resta 0,2: con un parecido del nombre similar va
+    // después, pero una coincidencia exacta vacía sigue antes que un nombre
+    // apenas parecido con datos.
     orden = `GREATEST(similarity(s.nombre_normalizado, upper(unaccent(${t}))),
-                      word_similarity(upper(unaccent(${t})), s.nombre_normalizado)) DESC`;
+                      word_similarity(upper(unaccent(${t})), s.nombre_normalizado))
+             - CASE WHEN ${SQL_FICHA_VACIA} THEN 0.2 ELSE 0 END DESC`;
   } else {
     throw new ErrorParaElAsistente("Indicá un nombre (3 letras o más) o un CUIT completo de la sociedad.");
   }
   if (a.departamento) filtros.push(`unaccent(dep.nombre) ILIKE unaccent(${p(a.departamento.trim())})`);
   if (a.tipo) filtros.push(`unaccent(ts.nombre) ILIKE unaccent(${p(patronTipo(a.tipo))})`);
-  if (a.anio_constitucion) filtros.push(`extract(year FROM s.fecha_constitucion) = ${p(a.anio_constitucion)}`);
+  if (a.anio_constitucion) filtros.push(`extract(year FROM ${SQL_FECHA_CONSTITUCION}) = ${p(a.anio_constitucion)}`);
 
   const { rows } = await poolApi().query<FilaResumen>(
     `SELECT ${SELECT_RESUMEN_SOCIEDAD} FROM sociedades s ${JOINS_RESUMEN_SOCIEDAD}
@@ -193,7 +218,8 @@ async function buscarSociedades(a: {
       nota:
         rows.length === 0
           ? "Sin resultados. Probá con menos palabras o sin el tipo societario (S.A., S.R.L.)."
-          : "Máximo 10 resultados. Para el detalle usá ver_sociedad con el id.",
+          : "Máximo 10 resultados. Para el detalle usá ver_sociedad con el id." +
+            (rows.some((r) => r.vacia) ? ` ${NOTA_FICHA_VACIA}` : ""),
       fuente: FUENTE,
     },
   };
@@ -214,7 +240,7 @@ async function verSociedad(id: number): Promise<Resultado> {
             d.domicilio_completo AS domicilio, loc.nombre AS localidad,
             gc.nombre AS actividad_principal
        FROM sociedades s ${JOINS_RESUMEN_SOCIEDAD}
-       LEFT JOIN sociedad_actividades sa ON sa.sociedad_id = s.id AND sa.orden = 1
+       LEFT JOIN sociedad_actividad_principal sa ON sa.sociedad_id = s.id
        LEFT JOIN grupos_clae gc ON gc.codigo = sa.clae_grupo
       WHERE s.id = $1 AND s.oculta = FALSE`,
     [id],
@@ -286,6 +312,7 @@ async function verSociedad(id: number): Promise<Resultado> {
           mas_conectada_que_el_porcentaje: Math.round((red[0].percentil_grado ?? 0) * 100),
         },
       }),
+      ...(s.vacia && { nota_ficha: NOTA_FICHA_VACIA }),
       solo_en_el_sitio:
         "Historial completo de actos con link a cada edicto, grafo interactivo de vínculos, descarga en PDF/Excel y alertas cuando la sociedad publica algo nuevo.",
       fuente: FUENTE,
@@ -417,95 +444,351 @@ async function sociedadesVinculadas(id: number): Promise<Resultado> {
   };
 }
 
-async function constitucionesRecientes(a: { dias: number; departamento?: string; tipo?: string }): Promise<Resultado> {
-  const params: unknown[] = [a.dias];
-  const filtros = ["c.primera_publicacion >= current_date - $1::int"];
-  if (a.departamento) {
-    params.push(a.departamento.trim());
-    filtros.push(`unaccent(dep.nombre) ILIKE unaccent($${params.length})`);
+// ── Constituciones recientes ───────────────────────────────────────────────
+
+const POR_PAGINA_RECIENTES = 25;
+
+// Fecha de hoy en Mendoza (el servidor y Postgres están en UTC: a las 22 h
+// de acá ya es mañana allá). Parámetro aparte para poder probar con datos
+// viejos en local.
+function hoyMendoza(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Mendoza" }).format(new Date());
+}
+
+const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Extracto del objeto social. Con `buscado`, centrado en la coincidencia: el
+// principio del objeto de una S.A.S. suele ser la misma lista genérica de
+// siempre, y lo que interesa es el contexto de la palabra buscada.
+function extracto(texto: string | null, buscado?: string, largo = 220): string | null {
+  if (!texto) return null;
+  const limpio = texto.replace(/\s+/g, " ").trim();
+  if (limpio.length <= largo) return limpio;
+  // sinAcentos conserva la longitud de cada letra (á → a), así que las
+  // posiciones coinciden con el texto original.
+  const pos = buscado ? sinAcentos(limpio).indexOf(sinAcentos(buscado.trim())) : -1;
+  if (pos < 0) return `${limpio.slice(0, largo).replace(/\s+\S*$/, "")}…`;
+  const inicio = Math.max(0, pos - Math.floor(largo / 2));
+  const fin = Math.min(limpio.length, inicio + largo);
+  return `${inicio > 0 ? "…" : ""}${limpio.slice(inicio, fin).trim()}${fin < limpio.length ? "…" : ""}`;
+}
+
+interface FiltrosRecientes {
+  dias: number;
+  departamento?: string;
+  tipo?: string;
+  texto?: string;
+  actividad?: string;
+  pagina?: number;
+}
+
+export async function constitucionesRecientes(a: FiltrosRecientes, hoy = hoyMendoza()): Promise<Resultado> {
+  const pagina = Math.max(1, a.pagina ?? 1);
+  const params: unknown[] = [hoy, a.dias];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  const filtros: string[] = [];
+  // Con texto, primero las que lo tienen en el NOMBRE ("Henosys Software"):
+  // en el objeto suele estar perdido en una lista genérica de rubros.
+  let enNombre = "false";
+  if (a.departamento) filtros.push(`unaccent(dep.nombre) ILIKE unaccent(${p(a.departamento.trim())})`);
+  if (a.tipo) filtros.push(`unaccent(ts.nombre) ILIKE unaccent(${p(patronTipo(a.tipo))})`);
+  if (a.texto) {
+    const t = a.texto.trim();
+    if (t.length < 3) throw new ErrorParaElAsistente("El texto a buscar tiene que tener al menos 3 letras.");
+    const marca = p(`%${t}%`);
+    filtros.push(`unaccent(s.nombre || ' ' || coalesce(s.objeto_social, '')) ILIKE unaccent(${marca})`);
+    enNombre = `unaccent(s.nombre) ILIKE unaccent(${marca})`;
   }
-  if (a.tipo) {
-    params.push(patronTipo(a.tipo));
-    filtros.push(`unaccent(ts.nombre) ILIKE unaccent($${params.length})`);
+  if (a.actividad) {
+    filtros.push(`gc.nombre IS NOT NULL AND unaccent(gc.nombre) ILIKE unaccent(${p(patronRubro(a.actividad))})`);
   }
-  const { rows } = await poolApi().query<FilaResumen & { publicada: string; total: string }>(
-    `WITH c AS (${SQL_CONSTITUCIONES}),
-     filas AS (
-       SELECT ${SELECT_RESUMEN_SOCIEDAD}, to_char(c.primera_publicacion, 'YYYY-MM-DD') AS publicada,
-              c.primera_publicacion AS orden
-         FROM c JOIN sociedades s ON s.id = c.sociedad_id ${JOINS_RESUMEN_SOCIEDAD}
-        WHERE ${filtros.join(" AND ")}
-     )
-     SELECT *, (SELECT count(*) FROM filas)::text AS total FROM filas ORDER BY orden DESC, nombre LIMIT 20`,
-    params,
-  );
-  const total = Number(rows[0]?.total ?? 0);
+
+  // Sociedades cuya PRIMERA publicación de constitución cae en la ventana
+  // (una republicación de un edicto viejo no la hace "reciente"). Mismo
+  // criterio que el listado /sociedades/recientes. Se arma directo desde
+  // los actos de la ventana, sin recorrer toda la base.
+  const base = `
+    WITH ventana AS (
+      SELECT a.sociedad_id, min(a.fecha_publicacion) AS primera
+        FROM actos a JOIN tipos_acto ta ON ta.id = a.tipo_acto_id AND ta.nombre = 'Constitucion'
+       WHERE a.sociedad_id IN (
+               SELECT a2.sociedad_id FROM actos a2
+                 JOIN tipos_acto t2 ON t2.id = a2.tipo_acto_id AND t2.nombre = 'Constitucion'
+                WHERE a2.fecha_publicacion > $1::date - $2::int AND a2.fecha_publicacion <= $1::date)
+       GROUP BY a.sociedad_id
+      HAVING min(a.fecha_publicacion) > $1::date - $2::int
+    ),
+    filas AS (
+      SELECT s.id, v.primera, ${enNombre} AS en_nombre, coalesce(ts.abreviatura, ts.nombre, 'Sin tipo') AS tipo_corto,
+             coalesce(dep.nombre, 'Sin domicilio cargado') AS depto
+        FROM ventana v
+        JOIN sociedades s ON s.id = v.sociedad_id AND s.oculta = FALSE
+        ${JOINS_RESUMEN_SOCIEDAD}
+        LEFT JOIN sociedad_actividad_principal sap ON sap.sociedad_id = s.id
+        LEFT JOIN grupos_clae gc ON gc.codigo = sap.clae_grupo
+       ${filtros.length ? `WHERE ${filtros.join(" AND ")}` : ""}
+    )`;
+
+  const [{ rows: resumenVentana }, { rows }] = await Promise.all([
+    poolApi().query<{ total: number; por_tipo: Record<string, number> | null; por_departamento: Record<string, number> | null }>(
+      `${base}
+       SELECT (SELECT count(*)::int FROM filas) AS total,
+              (SELECT json_object_agg(tipo_corto, n ORDER BY n DESC)
+                 FROM (SELECT tipo_corto, count(*)::int n FROM filas GROUP BY 1) x) AS por_tipo,
+              (SELECT json_object_agg(depto, n ORDER BY n DESC)
+                 FROM (SELECT depto, count(*)::int n FROM filas GROUP BY 1) x) AS por_departamento`,
+      params,
+    ),
+    poolApi().query<FilaResumen & { publicada: string; objeto_social: string | null; rubro: string | null }>(
+      `${base}
+       SELECT ${SELECT_RESUMEN_SOCIEDAD}, to_char(f.primera, 'YYYY-MM-DD') AS publicada,
+              s.objeto_social, gc.nombre AS rubro
+         FROM filas f
+         JOIN sociedades s ON s.id = f.id
+         ${JOINS_RESUMEN_SOCIEDAD}
+         LEFT JOIN sociedad_actividad_principal sap ON sap.sociedad_id = s.id
+         LEFT JOIN grupos_clae gc ON gc.codigo = sap.clae_grupo
+        ORDER BY f.en_nombre DESC, f.primera DESC, s.nombre
+        LIMIT ${POR_PAGINA_RECIENTES} OFFSET ${(pagina - 1) * POR_PAGINA_RECIENTES}`,
+      params,
+    ),
+  ]);
+
+  const total = resumenVentana[0]?.total ?? 0;
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA_RECIENTES));
+  const notas: string[] = [];
+  if (pagina < paginas) notas.push(`Hay más: pedí pagina=${pagina + 1} (de ${paginas}) para ver el resto.`);
+  if (a.texto) {
+    notas.push(
+      "El filtro de texto busca en el nombre y el objeto social; primero van las que lo tienen en el nombre. Muchas S.A.S. tienen un objeto genérico que enumera decenas de rubros (el extracto muestra el contexto): una coincidencia en el objeto no prueba que esa sea su actividad real.",
+    );
+  }
+  if (a.actividad) {
+    notas.push(
+      "El rubro sale del padrón de ARCA y solo aparece cuando la sociedad ya tiene CUIT, semanas después de constituirse: en las recientes casi nunca está. Para recientes conviene filtrar por texto.",
+    );
+  }
+  notas.push(`Listado completo y actualizado cada día hábil: ${url("/sociedades/recientes")}`);
+
   return {
     cantidad: rows.length,
     datos: {
+      ventana: `${a.dias} días hasta ${hoy}`,
       total,
-      resultados: rows.map((r) => ({ ...resumen(r), publicada_en_boletin: r.publicada })),
-      nota: `${total > rows.length ? `Se muestran ${rows.length} de ${total}. ` : ""}Listado completo y actualizado cada día hábil: ${url("/sociedades/recientes")}`,
+      por_tipo: resumenVentana[0]?.por_tipo ?? {},
+      por_departamento: resumenVentana[0]?.por_departamento ?? {},
+      pagina,
+      paginas,
+      resultados: rows.map((r) => ({
+        ...resumen(r),
+        publicada_en_boletin: r.publicada,
+        ...(r.rubro && { rubro: r.rubro }),
+        objeto: extracto(r.objeto_social, a.texto),
+      })),
+      nota: notas.join(" "),
       fuente: FUENTE,
     },
   };
 }
 
-async function estadisticasConstituciones(anio?: number): Promise<Resultado> {
-  if (!anio) {
-    const { rows } = await poolApi().query<{ anio: number; sociedades: number }>(
-      "SELECT anio, sociedades_constituidas AS sociedades FROM informe_anuario ORDER BY anio",
-    );
-    return {
-      cantidad: rows.length,
-      datos: {
-        constituciones_por_anio: rows.map((r) => ({ ...r, url: url(`/informes/anuario-${r.anio}`) })),
-        nota: "Cada sociedad cuenta una vez, en el año de su contrato constitutivo (o de su primera publicación si no hay fecha). Pedí un año para el detalle por mes, tipo, actividad y departamento.",
-        informes: url("/informes"),
-        fuente: FUENTE,
-      },
-    };
+// ── Estadísticas: sobre el cubo de constituciones (migración 060) ─────────
+// Cualquier combinación de filtros y una agrupación, en ~1 ms. Mismo criterio
+// y mismas cifras que los anuarios (el recálculo lo controla).
+
+type Dimension = "anio" | "mes" | "departamento" | "tipo" | "actividad";
+
+const ETIQUETA_DIMENSION: Record<Dimension, string> = {
+  anio: "k.anio",
+  mes: "k.mes",
+  departamento: "coalesce(dep.nombre, 'Sin domicilio cargado')",
+  tipo: "coalesce(ts.abreviatura, ts.nombre, 'Sin tipo')",
+  actividad: "coalesce(g.nombre, 'Sin actividad cargada')",
+};
+const TOPE_DIMENSION: Record<Dimension, number> = { anio: 30, mes: 12, departamento: 20, tipo: 12, actividad: 15 };
+
+const JOINS_CUBO = `
+  FROM informe_constituciones_cubo k
+  LEFT JOIN departamentos dep ON dep.id = k.departamento_id
+  LEFT JOIN tipos_sociedad ts ON ts.id = k.tipo_sociedad_id
+  LEFT JOIN grupos_clae g ON g.codigo = k.grupo_clae`;
+
+// El rubro sigue el nomenclador CLAE de ARCA, que no usa palabras como
+// "software". Sinónimos para lo que más se pregunta; el resto se busca tal
+// cual en el nombre del grupo.
+const SINONIMOS_RUBRO: Record<string, string> = {
+  software: "programacion y consultoria informatica",
+  sistemas: "programacion y consultoria informatica",
+  tecnologia: "informatic",
+  it: "programacion y consultoria informatica",
+  vino: "elaboracion de bebidas",
+  bodega: "elaboracion de bebidas",
+  bodegas: "elaboracion de bebidas",
+  vinos: "elaboracion de bebidas",
+  restaurante: "comidas y bebidas",
+  restaurantes: "comidas y bebidas",
+  gastronomia: "comidas y bebidas",
+  inmobiliaria: "inmobiliari",
+  inmobiliarias: "inmobiliari",
+  mineria: "extraccion",
+  petroleo: "petroleo",
+};
+function patronRubro(texto: string): string {
+  const clave = texto
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return `%${SINONIMOS_RUBRO[clave] ?? texto.trim()}%`;
+}
+
+interface FiltrosEstadisticas {
+  anio?: number;
+  desde_anio?: number;
+  hasta_anio?: number;
+  mes?: number;
+  departamento?: string;
+  tipo?: string;
+  actividad?: string;
+  agrupar_por?: Dimension;
+}
+
+// Arma un WHERE con sus parámetros numerados desde $1.
+class Filtro {
+  condiciones: string[] = [];
+  params: unknown[] = [];
+  agregar(sql: (marca: string) => string, valor: unknown): void {
+    this.params.push(valor);
+    this.condiciones.push(sql(`$${this.params.length}`));
   }
-  const [{ rows: total }, { rows: meses }, { rows: tipos }, { rows: actividades }, { rows: deptos }] =
-    await Promise.all([
-      poolApi().query<{ sociedades: number; personas: number }>(
-        "SELECT sociedades_constituidas AS sociedades, personas_involucradas AS personas FROM informe_anuario WHERE anio = $1",
-        [anio],
-      ),
-      poolApi().query<{ mes: number; sociedades: number }>(
-        "SELECT mes, cantidad_sociedades AS sociedades FROM informe_anuario_mes WHERE anio = $1 ORDER BY mes",
-        [anio],
-      ),
-      poolApi().query<{ tipo: string; sociedades: number }>(
-        "SELECT tipo_sociedad AS tipo, cantidad_sociedades AS sociedades FROM informe_anuario_tipo_sociedad WHERE anio = $1 ORDER BY 2 DESC LIMIT 6",
-        [anio],
-      ),
-      poolApi().query<{ actividad: string; sociedades: number }>(
-        "SELECT grupo_clae AS actividad, cantidad_sociedades AS sociedades FROM informe_anuario_actividad WHERE anio = $1 ORDER BY 2 DESC LIMIT 8",
-        [anio],
-      ),
-      poolApi().query<{ departamento: string; sociedades: number }>(
-        `SELECT d.nombre AS departamento, i.cantidad_sociedades AS sociedades
-           FROM informe_departamento_por_anio i JOIN departamentos d ON d.id = i.departamento_id
-          WHERE i.anio = $1 ORDER BY 2 DESC LIMIT 18`,
-        [anio],
-      ),
-    ]);
-  if (!total[0]) throw new ErrorParaElAsistente(`No hay anuario para ${anio}. Llamá sin año para ver los disponibles.`);
-  return {
-    cantidad: 1,
-    datos: {
-      anio,
-      sociedades_constituidas: total[0].sociedades,
-      personas_involucradas: total[0].personas,
-      por_mes: meses,
-      tipos_mas_comunes: tipos,
-      actividades_mas_comunes: actividades,
-      por_departamento: deptos,
-      informe_completo: url(`/informes/anuario-${anio}`),
-      fuente: FUENTE,
-    },
+  copia(): Filtro {
+    const f = new Filtro();
+    f.condiciones = [...this.condiciones];
+    f.params = [...this.params];
+    return f;
+  }
+  get where(): string {
+    return this.condiciones.length ? `WHERE ${this.condiciones.join(" AND ")}` : "";
+  }
+}
+
+async function sumaCubo(f: Filtro, extra = ""): Promise<number> {
+  const where = extra ? (f.where ? `${f.where} AND ${extra}` : `WHERE ${extra}`) : f.where;
+  const { rows } = await poolApi().query<{ n: string | null }>(
+    `SELECT sum(k.cantidad)::text AS n ${JOINS_CUBO} ${where}`,
+    f.params,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+async function desgloseCubo(f: Filtro, dim: Dimension) {
+  const cronologica = dim === "anio" || dim === "mes";
+  const { rows } = await poolApi().query<{ valor: string | number; cantidad: number }>(
+    `SELECT ${ETIQUETA_DIMENSION[dim]} AS valor, sum(k.cantidad)::int AS cantidad ${JOINS_CUBO} ${f.where}
+      GROUP BY 1 ORDER BY ${cronologica ? "1" : "2 DESC, 1"} LIMIT ${TOPE_DIMENSION[dim]}`,
+    f.params,
+  );
+  return rows.map((r) => ({ [dim]: r.valor, sociedades: r.cantidad }));
+}
+
+async function estadisticasConstituciones(a: FiltrosEstadisticas): Promise<Resultado> {
+  const desde = a.anio ?? a.desde_anio;
+  const hasta = a.anio ?? a.hasta_anio;
+  if (desde && hasta && desde > hasta) throw new ErrorParaElAsistente("desde_anio no puede ser mayor que hasta_anio.");
+
+  const filtro = new Filtro();
+  if (desde) filtro.agregar((m) => `k.anio >= ${m}`, desde);
+  if (hasta) filtro.agregar((m) => `k.anio <= ${m}`, hasta);
+  if (a.mes) filtro.agregar((m) => `k.mes = ${m}`, a.mes);
+
+  const aplicados: Record<string, unknown> = {};
+  if (a.departamento) {
+    const { rows } = await poolApi().query<{ id: number; nombre: string }>(
+      "SELECT id, nombre FROM departamentos WHERE unaccent(nombre) ILIKE unaccent($1)",
+      [a.departamento.trim()],
+    );
+    if (rows.length === 0) {
+      const { rows: todos } = await poolApi().query<{ nombre: string }>(
+        "SELECT DISTINCT dep.nombre FROM informe_constituciones_cubo k JOIN departamentos dep ON dep.id = k.departamento_id ORDER BY 1",
+      );
+      throw new ErrorParaElAsistente(
+        `No hay un departamento "${a.departamento}". Los disponibles son: ${todos.map((d) => d.nombre).join(", ")}.`,
+      );
+    }
+    filtro.agregar((m) => `k.departamento_id = ANY(${m}::int[])`, rows.map((r) => r.id));
+    aplicados.departamento = rows.map((r) => r.nombre).join(", ");
+  }
+  if (a.tipo) {
+    const { rows } = await poolApi().query<{ id: number; nombre: string }>(
+      "SELECT id, coalesce(abreviatura, nombre) AS nombre FROM tipos_sociedad WHERE unaccent(nombre) ILIKE unaccent($1)",
+      [patronTipo(a.tipo)],
+    );
+    if (rows.length === 0) {
+      throw new ErrorParaElAsistente(
+        `No reconozco el tipo societario "${a.tipo}". Probá con SAS, SA, SRL, Cooperativa, Fideicomiso, Asociación Civil…`,
+      );
+    }
+    filtro.agregar((m) => `k.tipo_sociedad_id = ANY(${m}::int[])`, rows.map((r) => r.id));
+    aplicados.tipo = rows.map((r) => r.nombre).join(", ");
+  }
+  // La cobertura de rubro se mide con todos los filtros MENOS el de
+  // actividad: "de las sociedades del período, cuántas tienen rubro".
+  const sinActividad = filtro.copia();
+  if (a.actividad) {
+    const { rows } = await poolApi().query<{ codigo: string; nombre: string }>(
+      "SELECT codigo, nombre FROM grupos_clae WHERE unaccent(nombre) ILIKE unaccent($1) ORDER BY nombre",
+      [patronRubro(a.actividad)],
+    );
+    if (rows.length === 0) {
+      throw new ErrorParaElAsistente(
+        `Ningún rubro (grupo CLAE de ARCA) contiene "${a.actividad}". Los rubros usan el nomenclador de ARCA: probá con una palabra más general, p. ej. "informática", "bebidas", "construcción", "transporte", "comidas".`,
+      );
+    }
+    filtro.agregar((m) => `k.grupo_clae = ANY(${m}::text[])`, rows.map((r) => r.codigo));
+    aplicados.rubros_incluidos = rows.slice(0, 10).map((r) => r.nombre);
+  }
+
+  const cantidad = await sumaCubo(filtro);
+  const unAnio = desde !== undefined && desde === hasta;
+  const datos: Record<string, unknown> = {
+    periodo: unAnio ? String(desde) : `${desde ?? PRIMER_ANIO_ANUARIO}–${hasta ?? new Date().getFullYear()}`,
+    ...(a.mes && { mes: a.mes }),
+    ...aplicados,
+    sociedades_constituidas: cantidad,
   };
+
+  if (a.agrupar_por) {
+    datos[`por_${a.agrupar_por}`] = await desgloseCubo(filtro, a.agrupar_por);
+  } else if (cantidad > 0) {
+    // Sin agrupación pedida: un desglose por cada dimensión que no se filtró.
+    const dims: Dimension[] = [];
+    if (!unAnio) dims.push("anio");
+    if (unAnio && !a.mes) dims.push("mes");
+    if (!a.tipo) dims.push("tipo");
+    if (!a.departamento) dims.push("departamento");
+    if (!a.actividad) dims.push("actividad");
+    const tope: Record<Dimension, number> = { anio: 30, mes: 12, departamento: 18, tipo: 8, actividad: 8 };
+    for (const d of dims) datos[`por_${d}`] = (await desgloseCubo(filtro, d)).slice(0, tope[d]);
+  }
+
+  // El rubro viene del padrón de ARCA y solo existe cuando la sociedad ya
+  // tiene CUIT: en lo más reciente falta mucho. Se avisa siempre que la
+  // respuesta dependa del rubro.
+  if (a.actividad || a.agrupar_por === "actividad" || (!a.agrupar_por && cantidad > 0)) {
+    const base = await sumaCubo(sinActividad);
+    const conRubro = await sumaCubo(sinActividad, "k.grupo_clae IS NOT NULL");
+    if (base > 0) {
+      datos.cobertura_rubro = `${Math.round((conRubro / base) * 100)} % de las sociedades del período tiene rubro cargado. El rubro sale del padrón de ARCA cuando la sociedad ya tiene CUIT, así que en lo más reciente falta mucho: los conteos por rubro son un piso.`;
+    }
+  }
+
+  datos.criterio =
+    "Cada sociedad cuenta una vez, en el año y mes de su contrato constitutivo (o de su primera publicación si falta). Mismas cifras que los anuarios del sitio.";
+  datos.fuente_url = unAnio ? url(`/informes/anuario-${desde}`) : url("/informes");
+  datos.fuente = FUENTE;
+  return { cantidad, datos };
 }
 
 // Pide nombre Y apellido: un apellido suelto devolvería listas de personas.
@@ -718,11 +1001,22 @@ function crearServidor(cliente: Cliente): McpServer {
     {
       title: "Constituciones recientes",
       description:
-        "Sociedades constituidas publicadas en el Boletín Oficial en los últimos días (hasta 30). Filtros opcionales por departamento y tipo. Hasta 20 resultados.",
+        "Sociedades cuya constitución se publicó en el Boletín Oficial en los últimos días (hasta 30). Devuelve el total y el resumen por tipo y departamento de toda la ventana, y la lista de a 25 por página con un extracto del objeto social. Filtros: departamento, tipo, texto (en nombre u objeto social, p. ej. 'software') y rubro.",
       inputSchema: {
         dias: z.number().int().min(1).max(30).default(7).describe("Ventana en días (1 a 30)"),
         departamento: z.string().max(40).optional(),
-        tipo: z.string().max(40).optional(),
+        tipo: z.string().max(40).optional().describe("'SAS', 'SA', 'SRL'…"),
+        texto: z
+          .string()
+          .max(60)
+          .optional()
+          .describe("Palabra a buscar en el nombre o el objeto social, p. ej. 'software', 'turismo'"),
+        actividad: z
+          .string()
+          .max(60)
+          .optional()
+          .describe("Rubro de ARCA; en las recientes casi nunca está cargado, conviene usar texto"),
+        pagina: z.number().int().min(1).max(50).default(1),
       },
       annotations: SOLO_LECTURA,
     },
@@ -734,11 +1028,26 @@ function crearServidor(cliente: Cliente): McpServer {
     {
       title: "Estadísticas de constituciones",
       description:
-        "Cantidad de sociedades constituidas en Mendoza por año. Con un año: detalle por mes, tipo societario, actividad y departamento.",
-      inputSchema: { anio: z.number().int().min(2017).max(2100).optional() },
+        "Cuenta las sociedades constituidas en Mendoza desde 2017, con cualquier combinación de filtros (año o rango de años, mes, departamento, tipo societario, rubro) y opcionalmente agrupadas por año, mes, departamento, tipo o rubro. Ej.: S.A.S. en Godoy Cruz en 2025 → anio=2025, departamento='Godoy Cruz', tipo='SAS'. Mismas cifras que los anuarios del sitio.",
+      inputSchema: {
+        anio: z.number().int().min(2017).max(2100).optional().describe("Un año puntual"),
+        desde_anio: z.number().int().min(2017).max(2100).optional(),
+        hasta_anio: z.number().int().min(2017).max(2100).optional(),
+        mes: z.number().int().min(1).max(12).optional(),
+        departamento: z.string().max(40).optional().describe("Departamento de Mendoza, p. ej. 'Godoy Cruz'"),
+        tipo: z.string().max(40).optional().describe("Tipo societario: 'SAS', 'SA', 'SRL', 'Cooperativa'…"),
+        actividad: z
+          .string()
+          .max(60)
+          .optional()
+          .describe(
+            "Palabra del rubro según el nomenclador CLAE de ARCA, p. ej. 'informática' o 'software', 'vino', 'construcción', 'comidas'",
+          ),
+        agrupar_por: z.enum(["anio", "mes", "departamento", "tipo", "actividad"]).optional(),
+      },
       annotations: SOLO_LECTURA,
     },
-    ({ anio }) => ejecutar("estadisticas_constituciones", () => estadisticasConstituciones(anio)),
+    (a) => ejecutar("estadisticas_constituciones", () => estadisticasConstituciones(a)),
   );
 
   return server;

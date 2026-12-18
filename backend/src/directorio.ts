@@ -135,7 +135,7 @@ export async function obtenerHub(): Promise<HubDirectorio> {
     pool().query<{ codigo: string; nombre: string; n: string }>(
       `SELECT gc.codigo, gc.nombre, count(*) AS n
        FROM sociedades s
-       JOIN sociedad_actividades sa ON sa.sociedad_id = s.id AND sa.orden = 1
+       JOIN sociedad_actividad_principal sa ON sa.sociedad_id = s.id
        JOIN grupos_clae gc ON gc.codigo = sa.clae_grupo
        WHERE ${CON_CONTENIDO}
        GROUP BY gc.codigo, gc.nombre
@@ -256,7 +256,7 @@ export async function obtenerListado(
       );
       const grupo = rows[0];
       if (!grupo) return null;
-      filtro = "EXISTS (SELECT 1 FROM sociedad_actividades sa WHERE sa.sociedad_id = s.id AND sa.orden = 1 AND sa.clae_grupo = $1)";
+      filtro = "EXISTS (SELECT 1 FROM sociedad_actividad_principal sa WHERE sa.sociedad_id = s.id AND sa.clae_grupo = $1)";
       params = [clave];
       titulo = `Sociedades de ${grupo.nombre} en Mendoza`;
       descripcion = (n) =>

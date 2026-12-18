@@ -193,7 +193,7 @@ async function armarParteCacheada(
     `WITH act AS (
        SELECT m.comunidad, g.nombre
          FROM red_metricas_nodo m
-         JOIN sociedad_actividades sa ON sa.sociedad_id = m.entidad_id AND sa.orden = 1
+         JOIN sociedad_actividad_principal sa ON sa.sociedad_id = m.entidad_id
          JOIN grupos_clae g ON g.codigo = sa.clae_grupo
         WHERE m.tipo = 'sociedad' AND m.comunidad = ANY($1::int[])
      )

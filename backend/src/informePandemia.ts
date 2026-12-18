@@ -176,8 +176,8 @@ async function calcular(): Promise<InformePandemia> {
       q<InformePandemia["coladas"][number]>(
         `WITH c AS (${CONSTITUCIONES})
          SELECT c.sociedad_id::text AS "sociedadId", s.nombre, c.firma::text AS firmada, c.pub::text AS publicada,
-                (SELECT g.nombre FROM sociedad_actividades sa JOIN grupos_clae g ON g.codigo = sa.clae_grupo
-                  WHERE sa.sociedad_id = c.sociedad_id ORDER BY sa.orden NULLS LAST LIMIT 1) AS actividad
+                (SELECT g.nombre FROM sociedad_actividad_principal sa JOIN grupos_clae g ON g.codigo = sa.clae_grupo
+                  WHERE sa.sociedad_id = c.sociedad_id) AS actividad
            FROM c JOIN sociedades s ON s.id = c.sociedad_id
           WHERE c.pub BETWEEN $1 AND $2 ORDER BY c.pub, s.nombre`,
         [PUBLICADAS_DESDE, AISLAMIENTO_HASTA],
@@ -236,7 +236,7 @@ async function calcular(): Promise<InformePandemia> {
         `WITH c AS (${CONSTITUCIONES})
          SELECT ${PERIODO_SQL} AS clave, g.nombre AS grupo, count(*)::int AS n
            FROM c
-           JOIN sociedad_actividades sa ON sa.sociedad_id = c.sociedad_id AND sa.orden = 1
+           JOIN sociedad_actividad_principal sa ON sa.sociedad_id = c.sociedad_id
            JOIN grupos_clae g ON g.codigo = sa.clae_grupo
           WHERE ${PERIODO_SQL} IS NOT NULL GROUP BY 1, 2`,
       ),

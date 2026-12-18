@@ -15,6 +15,7 @@ import {
   type Listado,
   type TipoListado,
 } from "./directorio.js";
+import { cruceDepartamentoTipo, frasesCruce } from "./anuarioCruce.js";
 import { resumenAnuario } from "./anuarioResumen.js";
 import { asyncHandler } from "./asyncHandler.js";
 import { obtenerInformeMacro } from "./informeMacro.js";
@@ -962,7 +963,7 @@ seoRouter.get(
      LEFT JOIN domicilios d ON d.id = s.domicilio_id
      LEFT JOIN localidades loc ON loc.id = d.localidad_id
      LEFT JOIN departamentos dep ON dep.id = loc.departamento_id
-     LEFT JOIN sociedad_actividades sa ON sa.sociedad_id = s.id AND sa.orden = 1
+     LEFT JOIN sociedad_actividad_principal sa ON sa.sociedad_id = s.id
      LEFT JOIN grupos_clae gc ON gc.codigo = sa.clae_grupo
      WHERE s.id = $1 AND s.oculta = FALSE`,
     [id],
@@ -1790,6 +1791,20 @@ seoRouter.get(
       .map((r) => `<tr><td>${escapeHtml(r.nombre)}</td><td>${r.cantidad_sociedades}</td></tr>`)
       .join("");
 
+    const cruce = await cruceDepartamentoTipo(pool(), Number(anio));
+    const cruceHtml =
+      cruce.filas.length > 0
+        ? `<h2>Departamento × tipo societario</h2>
+      ${parrafosHtml(frasesCruce(Number(anio), cruce))}
+      <table><thead><tr><th>Departamento</th>${cruce.columnas.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}<th>Total</th></tr></thead>
+      <tbody>${cruce.filas
+        .map(
+          (f) =>
+            `<tr><td>${escapeHtml(f.departamento)}</td>${f.valores.map((v) => `<td>${v}</td>`).join("")}<td>${f.total}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
+        : "";
+
     const { rows: aniosAnuario } = await pool().query<{ anio: number }>(
       "SELECT anio FROM informe_anuario ORDER BY anio",
     );
@@ -1836,6 +1851,7 @@ seoRouter.get(
       <table><thead><tr><th>Tipo</th><th>Sociedades</th></tr></thead><tbody>${tipoSociedadHtml}</tbody></table>`
           : ""
       }
+      ${cruceHtml}
       ${actividadesHtml ? `<h2>Actividades más frecuentes</h2><ol>${actividadesHtml}</ol>` : ""}
       ${fuenteDatosHtml()}
     </main>
@@ -3500,7 +3516,8 @@ seoRouter.get("/ia", (_req: Request, res: Response, next) => {
         <li>Ver la ficha resumida de una sociedad: socios, autoridades, capital, domicilio legal y últimos actos.</li>
         <li>Sociedades con el mismo domicilio legal y sociedades vinculadas por socios en común.</li>
         <li>En qué sociedades figura una persona, buscando por nombre y apellido.</li>
-        <li>Constituciones recientes y estadísticas de constituciones por año.</li>
+        <li>Constituciones recientes (hasta 30 días), con búsqueda por texto en el objeto social.</li>
+        <li>Estadísticas de constituciones desde 2017 cruzando año, mes, departamento, tipo societario y rubro.</li>
       </ul>
       <h2>Qué no comparte</h2>
       <p>De las personas solo se informa el nombre y sus sociedades: nunca DNI, CUIT, fecha de nacimiento ni domicilio. Ver la <a href="/privacidad">política de privacidad</a> y los <a href="/terminos">términos de uso</a>.</p>

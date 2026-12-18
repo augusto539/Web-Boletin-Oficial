@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "./asyncHandler.js";
 import { pool } from "./auth.js";
+import { cruceDepartamentoTipo } from "./anuarioCruce.js";
 import { resumenAnuario } from "./anuarioResumen.js";
 import { PRIMER_ANIO_ANUARIO, SQL_CONSTITUCIONES } from "./constituciones.js";
 import { obtenerInformeMacro } from "./informeMacro.js";
@@ -237,9 +238,10 @@ interface AnuarioActividadRow {
 // Ranking completo de grupos CLAE por año -- el endpoint recorta al top 10
 // (ver informesPublicoRouter.get("/anuario/:anio")), acá se guarda entero
 // para no tener que decidir "cuántos guardar" en el momento del cálculo.
-// Solo el primer grupo CLAE de cada sociedad (mismo criterio que
+// Solo el grupo CLAE principal de cada sociedad (mismo criterio que
 // grupoClaeMasActivo en recalcularAnuario): una sociedad puede declarar
-// varias actividades, la principal es sa.orden = 1.
+// varias actividades; la principal sale de la vista
+// sociedad_actividad_principal (migración 061), una por sociedad.
 async function recalcularAnuarioActividad(): Promise<number> {
   const { rows } = await pool().query<AnuarioActividadRow>(`
     SELECT
@@ -247,7 +249,7 @@ async function recalcularAnuarioActividad(): Promise<number> {
       g.nombre AS grupo_clae,
       count(*)::int AS cantidad_sociedades
     FROM (${SQL_CONSTITUCIONES}) c
-    JOIN sociedad_actividades sa ON sa.sociedad_id = c.sociedad_id AND sa.orden = 1
+    JOIN sociedad_actividad_principal sa ON sa.sociedad_id = c.sociedad_id
     JOIN grupos_clae g ON g.codigo = sa.clae_grupo
     WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
     GROUP BY c.anio, grupo_clae
@@ -288,7 +290,7 @@ async function recalcularAnuario(): Promise<number> {
 
   const grupoClae = await pool().query<{ anio: number; valor: string }>(
     SQL_MODA_POR_ANIO(
-      "JOIN sociedad_actividades sa ON sa.sociedad_id = s.id AND sa.orden = 1 JOIN grupos_clae g ON g.codigo = sa.clae_grupo",
+      "JOIN sociedad_actividad_principal sa ON sa.sociedad_id = s.id JOIN grupos_clae g ON g.codigo = sa.clae_grupo",
       "g.nombre",
     ),
   );
@@ -361,6 +363,46 @@ async function recalcularAnuario(): Promise<number> {
   return porAnio.size;
 }
 
+// Cubo de constituciones (migración 060): todas las dimensiones cruzadas,
+// para el MCP y la tabla departamento × tipo de los anuarios. Se reemplaza
+// entero dentro de una transacción (sin clave primaria: las dimensiones
+// admiten NULL), así quien lee ve la versión vieja o la nueva, nunca a medias.
+// Control: la suma por año tiene que dar igual que informe_anuario.
+async function recalcularCuboConstituciones(): Promise<number> {
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM informe_constituciones_cubo");
+    const { rowCount } = await client.query(`
+      INSERT INTO informe_constituciones_cubo (anio, mes, departamento_id, tipo_sociedad_id, grupo_clae, cantidad)
+      SELECT c.anio, c.mes, loc.departamento_id, s.tipo_sociedad_id, sa.clae_grupo, count(*)::int
+      FROM (${SQL_CONSTITUCIONES}) c
+      JOIN sociedades s ON s.id = c.sociedad_id
+      LEFT JOIN domicilios d ON d.id = s.domicilio_id
+      LEFT JOIN localidades loc ON loc.id = d.localidad_id
+      LEFT JOIN sociedad_actividad_principal sa ON sa.sociedad_id = s.id
+      WHERE c.anio >= ${PRIMER_ANIO_ANUARIO}
+      GROUP BY 1, 2, 3, 4, 5
+    `);
+    const { rows: diferencias } = await client.query<{ anio: number; cubo: number; anuario: number | null }>(`
+      SELECT k.anio, k.cubo, a.sociedades_constituidas AS anuario
+      FROM (SELECT anio, sum(cantidad)::int AS cubo FROM informe_constituciones_cubo GROUP BY anio) k
+      LEFT JOIN informe_anuario a ON a.anio = k.anio
+      WHERE a.sociedades_constituidas IS DISTINCT FROM k.cubo
+    `);
+    if (diferencias.length > 0) {
+      console.error("[informes] el cubo de constituciones no coincide con informe_anuario:", diferencias);
+    }
+    await client.query("COMMIT");
+    return rowCount ?? 0;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function recalcularInformes(): Promise<{
   departamentos: number;
   anios: number;
@@ -368,6 +410,7 @@ export async function recalcularInformes(): Promise<{
   anuarioMeses: number;
   anuarioTiposSociedad: number;
   anuarioActividades: number;
+  cuboConstituciones: number;
 }> {
   const departamentos = await recalcularDepartamentos();
   const anios = await recalcularAnuario();
@@ -375,11 +418,20 @@ export async function recalcularInformes(): Promise<{
   const anuarioMeses = await recalcularAnuarioMes();
   const anuarioTiposSociedad = await recalcularAnuarioTipoSociedad();
   const anuarioActividades = await recalcularAnuarioActividad();
+  const cuboConstituciones = await recalcularCuboConstituciones();
   console.log(
     `[informes] recalculado: ${departamentos} departamentos, ${anios} años, ${departamentosPorAnio} filas departamento×año, ` +
-      `${anuarioMeses} filas anuario×mes, ${anuarioTiposSociedad} filas anuario×tipo, ${anuarioActividades} filas anuario×actividad`,
+      `${anuarioMeses} filas anuario×mes, ${anuarioTiposSociedad} filas anuario×tipo, ${anuarioActividades} filas anuario×actividad, ${cuboConstituciones} filas del cubo`,
   );
-  return { departamentos, anios, departamentosPorAnio, anuarioMeses, anuarioTiposSociedad, anuarioActividades };
+  return {
+    departamentos,
+    anios,
+    departamentosPorAnio,
+    anuarioMeses,
+    anuarioTiposSociedad,
+    anuarioActividades,
+    cuboConstituciones,
+  };
 }
 
 // --- Endpoints públicos (sin auth): el frontend los consulta para hidratar
@@ -579,6 +631,7 @@ informesPublicoRouter.get(
       nombre: r.nombre,
       cantidad: r.cantidad_sociedades,
     }));
+    const departamentoTipo = await cruceDepartamentoTipo(pool(), anio);
 
     return res.json({
       anio: fila.anio,
@@ -593,6 +646,7 @@ informesPublicoRouter.get(
       tipoSociedad,
       actividadesTop10,
       departamentos,
+      departamentoTipo,
     });
   }),
 );

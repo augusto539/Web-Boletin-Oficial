@@ -48,11 +48,11 @@ function Paso({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 const PREGUNTAS = [
-  "¿Quiénes son los socios y autoridades de Bodega Atamisque S.A.?",
+  "¿Quiénes son los socios y autoridades de Grupo Mdd S.A.S.?",
   "¿Qué otras sociedades están registradas en el mismo domicilio que esta empresa?",
   "¿En qué sociedades de Mendoza figura Juan Pérez?",
   "¿Cuántas S.A.S. se constituyeron en Godoy Cruz en 2025?",
-  "¿Qué sociedades de software se constituyeron en las últimas dos semanas?",
+  "¿Qué sociedades que mencionan software en su objeto se constituyeron en las últimas dos semanas?",
 ];
 
 const HERRAMIENTAS = [
@@ -61,8 +61,8 @@ const HERRAMIENTAS = [
   ["Mismo domicilio", "Otras sociedades con la misma calle y número como domicilio legal."],
   ["Sociedades vinculadas", "Las que comparten socios o autoridades, con las personas en común."],
   ["Sociedades de una persona", "Dado un nombre y apellido, en qué sociedades figura y con qué rol."],
-  ["Constituciones recientes", "Lo publicado en el Boletín Oficial en los últimos días (hasta 30)."],
-  ["Estadísticas", "Constituciones por año, con detalle por mes, tipo, actividad y departamento."],
+  ["Constituciones recientes", "Lo publicado en el Boletín Oficial en los últimos días (hasta 30), con resumen por tipo y departamento, búsqueda por texto en el objeto social y paginado."],
+  ["Estadísticas", "Constituciones desde 2017 con cualquier cruce de año, mes, departamento, tipo societario y rubro. Mismas cifras que los anuarios."],
 ];
 
 export default function ConectarIA() {

@@ -583,18 +583,11 @@ adminRouter.get(
          LEFT JOIN sociedades sm ON sm.id = v.sociedad_miembro_id
          GROUP BY v.sociedad_id
        ),
-       -- "orden = 1" no es único por sociedad en los datos reales (1063
-       -- sociedades tienen más de una fila así, típicamente una AC y una BD
-       -- vieja de cuando cambió el rubro declarado sin renumerar orden) — un
-       -- JOIN directo por orden=1 multiplicaba esas filas y la sociedad
-       -- aparecía repetida en el panel con un CLAE distinto cada vez.
-       -- DISTINCT ON fuerza una sola fila por sociedad, priorizando la
-       -- actividad activa (AC) y de menor orden.
+       -- "orden = 1" no es único por sociedad en los datos reales: la vista
+       -- sociedad_actividad_principal (migración 061) deja una sola fila por
+       -- sociedad, priorizando la actividad activa (AC) y de menor orden.
        actividad_principal AS (
-         SELECT DISTINCT ON (sa.sociedad_id)
-                sa.sociedad_id, sa.clae_codigo, sa.clae_grupo
-         FROM sociedad_actividades sa
-         ORDER BY sa.sociedad_id, (sa.estado = 'AC') DESC, sa.orden ASC
+         SELECT sociedad_id, clae_codigo, clae_grupo FROM sociedad_actividad_principal
        )
        SELECT
          s.id, s.nombre, s.cuit, s.fecha_constitucion::text AS fecha_constitucion, s.domicilio_electronico, s.oculta,

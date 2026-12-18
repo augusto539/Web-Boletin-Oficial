@@ -85,6 +85,34 @@ export function InformeAnuarioPDF({ anuario }: { anuario: Anuario }) {
           ))}
         </View>
 
+        {anuario.departamentoTipo?.filas.length > 0 && (
+          <View style={e.seccion}>
+            <Text style={e.tituloSeccion}>Departamento × tipo societario</Text>
+            <View style={e.tabla}>
+              <View style={e.filaEncabezado} fixed>
+                <Text style={[e.celdaEncabezado, { width: "36%" }]}>Departamento</Text>
+                {anuario.departamentoTipo.columnas.map((c) => (
+                  <Text key={c} style={[e.celdaEncabezado, { width: "12.8%", textAlign: "right" }]}>
+                    {c}
+                  </Text>
+                ))}
+                <Text style={[e.celdaEncabezado, { width: "12.8%", textAlign: "right" }]}>Total</Text>
+              </View>
+              {anuario.departamentoTipo.filas.map((f) => (
+                <View key={f.departamento} style={e.fila} wrap={false}>
+                  <Text style={[e.celda, { width: "36%" }]}>{f.departamento}</Text>
+                  {f.valores.map((v, i) => (
+                    <Text key={anuario.departamentoTipo.columnas[i]} style={[e.celda, { width: "12.8%", textAlign: "right" }]}>
+                      {v || "—"}
+                    </Text>
+                  ))}
+                  <Text style={[e.celda, { width: "12.8%", textAlign: "right", fontWeight: 700 }]}>{f.total}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
         <FuenteDatosPDF />
 
         <View style={e.piePagina} fixed>

@@ -20,6 +20,66 @@ const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "O
 const PALETA_TIPO_SOCIEDAD = ["#691824", "#4b5259", "#b0473f", "#8a8f93", "#5f7a61"];
 const GRIS_OTROS = "#c9c9c9";
 
+// Departamento × tipo societario: cada celda sombreada según su valor
+// (relativo a la celda más alta de la tabla, sin contar los totales). En
+// pantallas angostas quedan Departamento, S.A.S. y Total; el resto aparece
+// desde sm.
+function TablaDepartamentoTipo({ cruce, anio }: { cruce: Anuario["departamentoTipo"]; anio: number }) {
+  const max = Math.max(1, ...cruce.filas.flatMap((f) => f.valores));
+  const sombra = (v: number) => (v > 0 ? `rgba(105, 24, 36, ${(0.06 + 0.5 * (v / max)).toFixed(2)})` : undefined);
+  const soloDesdeSm = (i: number) => (i === 0 ? "" : "hidden sm:table-cell");
+  return (
+    <div className="mt-10 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+      <h2 className="text-lg font-bold">Departamento × tipo societario</h2>
+      <p className="mt-1 text-sm text-carbon/60">Sociedades constituidas en {anio}, por departamento y forma societaria</p>
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-carbon/10 text-left text-xs font-bold tracking-wider text-carbon/50 uppercase">
+              <th className="py-2 pr-3">Departamento</th>
+              {cruce.columnas.map((c, i) => (
+                <th key={c} className={`px-2 py-2 text-right ${soloDesdeSm(i)}`}>
+                  {c}
+                </th>
+              ))}
+              <th className="py-2 pl-2 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cruce.filas.map((f) => (
+              <tr key={f.departamento} className="border-b border-carbon/5">
+                <td className="py-1.5 pr-3 text-carbon">{f.departamento}</td>
+                {f.valores.map((v, i) => (
+                  <td
+                    key={cruce.columnas[i]}
+                    className={`px-2 py-1.5 text-right tabular-nums ${soloDesdeSm(i)}`}
+                    style={{ backgroundColor: sombra(v) }}
+                  >
+                    {v || "—"}
+                  </td>
+                ))}
+                <td className="py-1.5 pl-2 text-right font-bold tabular-nums">{f.total}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-bold">
+              <td className="pt-2 pr-3">Total</td>
+              {cruce.totales.map((v, i) => (
+                <td key={cruce.columnas[i]} className={`px-2 pt-2 text-right tabular-nums ${soloDesdeSm(i)}`}>
+                  {v}
+                </td>
+              ))}
+              <td className="pt-2 pl-2 text-right tabular-nums">{cruce.total}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-carbon/50 sm:hidden">Girá el teléfono o abrilo en una pantalla más ancha para ver S.A., S.R.L. y Otros.</p>
+    </div>
+  );
+}
+
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <div>
@@ -194,6 +254,12 @@ export default function InformeAnuario() {
                 />
               </div>
             </Reveal>
+
+            {anuario.departamentoTipo?.filas.length > 0 && (
+              <Reveal delay={0.32}>
+                <TablaDepartamentoTipo cruce={anuario.departamentoTipo} anio={anuario.anio} />
+              </Reveal>
+            )}
 
             <Reveal delay={0.35}>
               <div className="mt-10 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
