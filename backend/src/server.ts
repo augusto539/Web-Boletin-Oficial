@@ -30,6 +30,7 @@ import { cargarProcesos, procesoActivo, procesosRouter } from "./procesos.js";
 import { seoRouter } from "./seo.js";
 import { solicitudesInformeRouter } from "./solicitudesInforme.js";
 import { limpiarUsoAntiguo, usoRouter } from "./uso.js";
+import { limpiarUsoMcpAntiguo, mcpRegistryAuthRouter, mcpRouter } from "./mcp.js";
 
 config({ path: join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env") });
 
@@ -83,6 +84,13 @@ app.set("trust proxy", 1);
 // LAN de la máquina (para revisar el sitio en mobile) sin tocar el .env cada
 // vez que esa IP cambia. En producción NODE_ENV=production fuerza el
 // whitelist estricto de CORS_ORIGIN (ver docker-compose.prod.yml).
+// Servidor MCP público (ver mcp.ts y docs/plan_servidor_mcp.md). Va ANTES del
+// cors() general: ese solo acepta el origen del sitio y respondería él mismo
+// los preflight OPTIONS. El router trae su propio CORS abierto (sin cookies),
+// su body parser y sus límites de tráfico.
+app.use("/mcp", mcpRouter);
+app.use(mcpRegistryAuthRouter);
+
 app.use(
   cors({
     origin:
@@ -271,6 +279,7 @@ cron.schedule("45 10 * * *", () => {
 // Uso anónimo (migración 058): se conserva 12 meses.
 cron.schedule("20 4 * * *", () => {
   limpiarUsoAntiguo().catch((err) => console.error("[uso] error en la limpieza diaria:", err));
+  limpiarUsoMcpAntiguo().catch((err) => console.error("[mcp] error en la limpieza diaria:", err));
 });
 
 const port = Number(process.env.PORT ?? 5000);

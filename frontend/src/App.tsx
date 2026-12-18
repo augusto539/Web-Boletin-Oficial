@@ -77,6 +77,7 @@ const Persona = lazy(() => import("./pages/Persona"));
 const Privacidad = lazy(() => import("./pages/Privacidad"));
 const Registro = lazy(() => import("./pages/Registro"));
 const Terminos = lazy(() => import("./pages/Terminos"));
+const ConectarIA = lazy(() => import("./pages/ConectarIA"));
 const RestablecerContrasena = lazy(
   () => import("./pages/RestablecerContrasena"),
 );
@@ -231,6 +232,7 @@ export default function App() {
           <Route path="/notificaciones" element={<Notificaciones />} />
           <Route path="/terminos" element={<Terminos />} />
           <Route path="/privacidad" element={<Privacidad />} />
+          <Route path="/ia" element={<ConectarIA />} />
           <Route
             path="/admin"
             element={

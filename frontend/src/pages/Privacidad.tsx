@@ -42,6 +42,33 @@ export default function Privacidad() {
           </section>
 
           <section>
+            <h2 className="mb-2 text-xl font-bold text-carbon">Consultas desde asistentes de IA</h2>
+            <p>
+              Ofrecemos un{" "}
+              <Link to="/ia" className="font-bold text-vino underline-offset-4 hover:underline">
+                acceso para asistentes de IA
+              </Link>{" "}
+              (un servidor MCP) que permite a herramientas como Claude o ChatGPT consultar la base.
+              Por esa vía se comparte menos que en el sitio: de las personas físicas solo el nombre
+              y las sociedades en las que figuran con su rol, nunca DNI, CUIT, fecha de nacimiento
+              ni domicilio, y para buscar a una persona se necesita su nombre y apellido (no se
+              puede buscar por documento). Los datos dados de baja a pedido del titular (ver más
+              abajo) tampoco aparecen por esta vía.
+            </p>
+            <p className="mt-3">
+              Tené en cuenta que lo que el asistente recibe queda en la conversación, bajo la
+              política de privacidad de la empresa que lo provee (Anthropic, OpenAI u otra), que
+              no depende de nosotros.
+            </p>
+            <p className="mt-3">
+              De estas consultas anotamos solo qué herramienta se usó, cuántos resultados dio,
+              cuánto tardó y el tipo de asistente, con la hora redondeada.{" "}
+              <strong>No anotamos qué se buscó</strong> (por ejemplo, el nombre de una persona) ni
+              la dirección IP. Se borran a los 12 meses.
+            </p>
+          </section>
+
+          <section>
             <h2 className="mb-2 text-xl font-bold text-carbon">Para qué usamos cada dato</h2>
             <p>
               Los datos de sociedades y personas se usan para el propósito del sitio: búsqueda,

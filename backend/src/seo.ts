@@ -3448,7 +3448,9 @@ seoRouter.get(
   "/sitemap-directorio.xml",
   asyncHandler(async (_req: Request, res: Response) => {
     const hub = await obtenerHub();
-    const urls = [`${siteUrl()}/sociedades`, `${siteUrl()}/sociedades/recientes`];
+    // /ia no es del directorio, pero es la única página suelta que conviene
+    // indexar y no justifica un sitemap propio.
+    const urls = [`${siteUrl()}/sociedades`, `${siteUrl()}/sociedades/recientes`, `${siteUrl()}/ia`];
     const grupos: Array<[TipoListado, EntradaHub[]]> = [
       ["departamento", hub.departamentos],
       ["anio", hub.anios],
@@ -3468,6 +3470,46 @@ ${urls.map((u) => `  <url><loc>${escapeHtml(u)}</loc></url>`).join("\n")}
     res.type("application/xml").send(xml);
   }),
 );
+
+// /ia: cómo conectar el servidor MCP (backend/src/mcp.ts) desde Claude,
+// ChatGPT y otros asistentes. Es la página de documentación que piden el
+// registro de MCP y el directorio de conectores de Anthropic, así que tiene
+// que verse completa sin JavaScript.
+seoRouter.get("/ia", (_req: Request, res: Response, next) => {
+  const base = leerIndexHtml();
+  if (!base) return next();
+  const urlMcp = `${siteUrl()}/mcp`;
+  const title = "Consultá INGcome desde Claude, ChatGPT y otros asistentes de IA | INGcome";
+  const description =
+    "Conectá tu asistente de IA a la base de sociedades de Mendoza: buscá sociedades, socios y autoridades, y obtené respuestas con link a cada ficha. Gratis y sin cuenta.";
+  const canonical = `${siteUrl()}/ia`;
+  const contentHtml = `
+    <main>
+      <h1>Consultá INGcome desde tu asistente de IA</h1>
+      <p>${escapeHtml(description)}</p>
+      <p>Dirección del servidor MCP: <code>${escapeHtml(urlMcp)}</code> (Streamable HTTP, sin autenticación).</p>
+      <h2>Claude</h2>
+      <p>En Configuración, Conectores, elegí "Agregar conector personalizado", pegá la dirección y guardá. Después activalo en el chat desde el menú de herramientas.</p>
+      <h2>ChatGPT</h2>
+      <p>Desde la sección de apps o conectores, agregá un servidor MCP personalizado con esa dirección y sin autenticación. Según tu plan, puede hacer falta activar el modo desarrollador.</p>
+      <h2>Claude Code, Cursor y otros clientes MCP</h2>
+      <p><code>claude mcp add --transport http ingcome ${escapeHtml(urlMcp)}</code></p>
+      <h2>Qué puede consultar</h2>
+      <ul>
+        <li>Buscar sociedades por nombre o CUIT, con filtros por departamento, tipo y año.</li>
+        <li>Ver la ficha resumida de una sociedad: socios, autoridades, capital, domicilio legal y últimos actos.</li>
+        <li>Sociedades con el mismo domicilio legal y sociedades vinculadas por socios en común.</li>
+        <li>En qué sociedades figura una persona, buscando por nombre y apellido.</li>
+        <li>Constituciones recientes y estadísticas de constituciones por año.</li>
+      </ul>
+      <h2>Qué no comparte</h2>
+      <p>De las personas solo se informa el nombre y sus sociedades: nunca DNI, CUIT, fecha de nacimiento ni domicilio. Ver la <a href="/privacidad">política de privacidad</a> y los <a href="/terminos">términos de uso</a>.</p>
+      ${fuenteDatosHtml()}
+    </main>
+  `.trim();
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderHtml(base, { title, description, canonical, noindex: false, contentHtml }));
+});
 
 seoRouter.get("/robots.txt", (_req: Request, res: Response) => {
   res.type("text/plain").send(
@@ -3505,6 +3547,11 @@ INGcome estructura constituciones, modificaciones y demás actos societarios pub
 - [${siteUrl()}](${siteUrl()}): búsqueda de sociedades por nombre o CUIT/DNI.
 - [${siteUrl()}/busqueda-avanzada](${siteUrl()}/busqueda-avanzada): búsqueda filtrada por rubro, departamento y fecha de constitución.
 - [${siteUrl()}/informes](${siteUrl()}/informes): estudios agregados y series de datos por rubro, incluida una serie de informes sectoriales (café, cerveza artesanal, cannabis, energías renovables, arquitectura, y más).
+
+## Acceso para asistentes de IA (MCP)
+
+- Servidor MCP público, de solo lectura, sin autenticación: \`${siteUrl()}/mcp\` (Streamable HTTP). Herramientas: buscar_sociedades, ver_sociedad, sociedades_mismo_domicilio, sociedades_vinculadas, buscar_persona, constituciones_recientes y estadisticas_constituciones.
+- [${siteUrl()}/ia](${siteUrl()}/ia): cómo agregarlo en Claude, ChatGPT, Claude Code y otros clientes.
 
 ## Datos y fuente
 

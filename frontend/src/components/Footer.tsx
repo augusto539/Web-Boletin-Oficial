@@ -23,6 +23,11 @@ export function Footer() {
                 Constituidas recientemente
               </Link>
             </li>
+            <li>
+              <Link to="/ia" className="text-white/80 underline-offset-4 hover:underline">
+                Consultá desde tu asistente de IA
+              </Link>
+            </li>
           </ul>
           <div className="mt-4 flex gap-4 text-sm">
             <Link to="/terminos" className="text-white/60 underline-offset-4 hover:underline">

@@ -6,7 +6,7 @@ export default function Terminos() {
     <main className="bg-humo px-6 pt-32 pb-20">
       <div className="mx-auto max-w-3xl rounded-3xl bg-white p-10 md:p-14">
         <h1 className="text-4xl font-bold">Términos de uso</h1>
-        <p className="mt-2 text-sm text-carbon/50">Última actualización: julio de 2026.</p>
+        <p className="mt-2 text-sm text-carbon/50">Última actualización: diciembre de 2026.</p>
 
         <div className="mt-10 space-y-8 leading-relaxed text-carbon/80">
           <section>
@@ -41,6 +41,15 @@ export default function Terminos() {
               contenido del sitio (scraping automatizado) para redistribuirlo o revenderlo, ni usar
               la información publicada para hostigar, discriminar o perjudicar a las personas o
               sociedades mencionadas.
+            </p>
+            <p className="mt-3">
+              Lo mismo rige para el{" "}
+              <Link to="/ia" className="font-bold text-vino underline-offset-4 hover:underline">
+                acceso para asistentes de IA
+              </Link>
+              : es gratuito, tiene un límite de consultas por minuto y no puede usarse para
+              recorrer la base en forma automatizada. Podemos limitarlo o cortarlo ante un uso
+              abusivo.
             </p>
           </section>
 

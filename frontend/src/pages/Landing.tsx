@@ -503,6 +503,10 @@ const PREGUNTAS = [
     a: `Escribiendo a ${EMAIL_BAJA_DATOS}. Conforme a la Ley 25.326, podés pedir la rectificación o supresión de tu información personal.`,
   },
   {
+    q: "¿Puedo consultarlo desde ChatGPT o Claude?",
+    a: "Sí. Tenemos un acceso para asistentes de IA (servidor MCP), gratis y sin cuenta: le preguntás a tu asistente y responde con los datos y el link a cada ficha. Las instrucciones para agregarlo están en ingcome.com.ar/ia.",
+  },
+  {
     q: "¿Va a ser pago?",
     a: "La beta es gratis. Va a haber planes pagos más adelante, y avisamos con tiempo antes de cobrar nada.",
   },

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "ar.com.ingcome/sociedades-mendoza",
+  "title": "INGcome — Sociedades de Mendoza",
+  "description": "Sociedades de Mendoza (Argentina) del Boletín Oficial: socios, autoridades, actos y estadísticas.",
+  "version": "1.0.0",
+  "websiteUrl": "https://ingcome.com.ar/ia",
+  "icons": [
+    { "src": "https://ingcome.com.ar/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://ingcome.com.ar/mcp" }
+  ]
+}

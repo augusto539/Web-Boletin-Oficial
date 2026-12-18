@@ -44,6 +44,8 @@ services:
       FRONTEND_URL: ${SITE_URL}
       SITE_URL: ${SITE_URL}
       CORS_ORIGIN: ${SITE_URL}
+      # Clave pública para el registro oficial de MCP (deploy/mcp-registry). Opcional.
+      MCP_REGISTRY_AUTH: ${MCP_REGISTRY_AUTH:-}
       # Mismo valor que JOB_WEBHOOK_TOKEN en /opt/job-diario/.env: autentica
       # el POST del job diario a /api/notificaciones/procesar.
       JOB_WEBHOOK_TOKEN: ${JOB_WEBHOOK_TOKEN:-}
