@@ -46,7 +46,13 @@ import {
   type SolicitudInformeAdmin,
   type UsoAdmin,
   type UsuarioAdmin,
+  enviarIndiceALista,
+  enviarPruebaIndice,
+  type EstadoMailIndice,
+  obtenerEstadoMailIndice,
+  urlVistaPreviaIndice,
 } from "../lib/adminApi";
+import { useAuth } from "../lib/auth";
 import { cuit as formatCuit, dato, fecha } from "../lib/format";
 
 const fmtUSD = (n: number | null | undefined) =>
@@ -648,6 +654,14 @@ function TabEstadisticas() {
           etiqueta="Notificaciones activas"
           valor={fmt(est?.usuarios.notificacionesActivas)}
         />
+        <TarjetaEstadistica
+          etiqueta="Cuentas eliminadas"
+          valor={fmt(est?.usuarios.cuentasEliminadas)}
+        />
+        <TarjetaEstadistica
+          etiqueta="Eliminadas (últimos 30 días)"
+          valor={fmt(est?.usuarios.cuentasEliminadas30d)}
+        />
       </CategoriaEstadisticas>
 
       <SeccionEvolucion onDatos={setEvolucion} />
@@ -928,6 +942,143 @@ const ETIQUETA_ESTADO_MAIL: Record<MailProgramado["estado"], string> = {
 // backend/src/mail.ts), con el cuerpo tipeado acá insertado dentro del
 // mismo layout de marca (header vino + "INGcome") que usan el resto de los
 // mails transaccionales.
+// Envío del mail del Índice mensual a la lista 'indice_mensual'. El backend
+// rechaza un segundo envío real del mismo mes (indice_envios, migración 064).
+function MailIndiceMensual() {
+  const { usuario } = useAuth();
+  const [estado, setEstado] = useState<EstadoMailIndice | null>(null);
+  const [periodo, setPeriodo] = useState("");
+  const [mailPrueba, setMailPrueba] = useState(usuario?.mail ?? "");
+  const [ocupado, setOcupado] = useState(false);
+  const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  function cargar() {
+    obtenerEstadoMailIndice()
+      .then((e) => {
+        setEstado(e);
+        setPeriodo((p) => p || e.ultimoPeriodo || "");
+      })
+      .catch(() => {});
+  }
+  useEffect(cargar, []);
+
+  const yaEnviado = estado?.envios.some((e) => e.periodo === periodo && !e.prueba) ?? false;
+
+  function correr(accion: () => Promise<string>) {
+    setOcupado(true);
+    setResultado(null);
+    accion()
+      .then((texto) => setResultado({ ok: true, texto }))
+      .catch((e: Error) => setResultado({ ok: false, texto: e.message }))
+      .finally(() => {
+        setOcupado(false);
+        cargar();
+      });
+  }
+
+  function alEnviarPrueba() {
+    correr(() => enviarPruebaIndice(periodo, mailPrueba.trim()).then((r) => `Prueba enviada a ${r.mail}.`));
+  }
+
+  function alEnviarLista() {
+    if (!estado) return;
+    const ok = window.confirm(
+      `¿Mandar el Índice de ${periodo} a ${estado.suscriptores} suscriptores? Solo se puede enviar una vez por mes.`,
+    );
+    if (!ok) return;
+    correr(() =>
+      enviarIndiceALista(periodo).then(
+        (r) => `Enviado a ${r.enviados} suscriptores${r.fallidos ? `; fallaron ${r.fallidos}` : ""}.`,
+      ),
+    );
+  }
+
+  return (
+    <div className="rounded-3xl bg-white p-7">
+      <p className="font-bold">Mail del Índice mensual</p>
+      <p className="mt-1.5 text-sm text-carbon/60">
+        {estado ? `${estado.suscriptores} suscriptores en la lista.` : "Cargando…"} Cada uno recibe
+        su propio link de baja.
+      </p>
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          <span className="mb-1 block font-bold">Mes</span>
+          <input
+            type="month"
+            value={periodo}
+            max={estado?.ultimoPeriodo ?? undefined}
+            onChange={(e) => setPeriodo(e.target.value)}
+            className="rounded-full border border-carbon/15 px-4 py-2"
+          />
+        </label>
+        <a
+          href={periodo ? urlVistaPreviaIndice(periodo) : undefined}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-carbon/15 px-5 py-2 text-sm font-bold hover:bg-humo"
+        >
+          Vista previa
+        </a>
+      </div>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="min-w-64 flex-1 text-sm">
+          <span className="mb-1 block font-bold">Mandar prueba a</span>
+          <input
+            type="email"
+            value={mailPrueba}
+            onChange={(e) => setMailPrueba(e.target.value)}
+            className="w-full rounded-full border border-carbon/15 px-4 py-2"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={ocupado || !periodo || !mailPrueba.trim()}
+          onClick={alEnviarPrueba}
+          className="rounded-full border border-vino px-5 py-2 text-sm font-bold text-vino disabled:opacity-40"
+        >
+          Enviar prueba
+        </button>
+        <button
+          type="button"
+          disabled={ocupado || !periodo || yaEnviado || !estado?.suscriptores}
+          onClick={alEnviarLista}
+          className="rounded-full bg-vino px-5 py-2 text-sm font-bold text-white disabled:opacity-40"
+        >
+          {yaEnviado ? "Ya enviado" : `Enviar a la lista (${estado?.suscriptores ?? 0})`}
+        </button>
+      </div>
+      {resultado && (
+        <p className={`mt-3 text-sm ${resultado.ok ? "text-green-700" : "text-vino"}`}>{resultado.texto}</p>
+      )}
+      {estado && estado.envios.length > 0 && (
+        <table className="mt-5 w-full text-left text-sm">
+          <thead className="text-xs uppercase tracking-widest text-carbon/50">
+            <tr>
+              <th className="py-1 font-bold">Mes</th>
+              <th className="py-1 font-bold">Tipo</th>
+              <th className="py-1 font-bold">Destinatarios</th>
+              <th className="py-1 font-bold">Enviado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {estado.envios.map((e) => (
+              <tr key={e.enviadoEl} className="border-t border-carbon/10">
+                <td className="py-1.5">{e.periodo}</td>
+                <td className="py-1.5">{e.prueba ? "Prueba" : "Real"}</td>
+                <td className="py-1.5">
+                  {e.destinatarios}
+                  {e.fallidos ? ` (fallaron ${e.fallidos})` : ""}
+                </td>
+                <td className="py-1.5">{formatoMendoza(e.enviadoEl)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 function TabEmail() {
   const [destinatario, setDestinatario] = useState("");
   const [asunto, setAsunto] = useState("");
@@ -1022,7 +1173,8 @@ function TabEmail() {
 
   return (
     <div className="mt-6">
-      <div className="rounded-3xl bg-white p-7">
+      <MailIndiceMensual />
+      <div className="mt-6 rounded-3xl bg-white p-7">
         <p className="font-bold">Enviar mail</p>
         <p className="mt-1.5 text-sm text-carbon/60">
           Sale desde{" "}

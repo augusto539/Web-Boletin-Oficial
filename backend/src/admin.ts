@@ -87,6 +87,8 @@ adminRouter.get(
       emails_en_base: string;
       usuarios: string;
       leads: string;
+      cuentas_eliminadas: string;
+      cuentas_eliminadas_30d: string;
       busquedas: string;
       descargas: string;
       notificaciones_activas: string;
@@ -141,6 +143,8 @@ adminRouter.get(
         AS emails_en_base,
       (SELECT count(*) FROM usuarios) AS usuarios,
       (SELECT count(*) FROM leads_informe) AS leads,
+      (SELECT count(*) FROM cuentas_eliminadas) AS cuentas_eliminadas,
+      (SELECT count(*) FROM cuentas_eliminadas WHERE eliminada_el > now() - interval '30 days') AS cuentas_eliminadas_30d,
       (SELECT count(*) FROM historial_busquedas) AS busquedas,
       (SELECT count(*) FROM historial_descargas) AS descargas,
       (SELECT count(*) FROM suscripciones_notificacion WHERE activa) AS notificaciones_activas,
@@ -173,6 +177,8 @@ adminRouter.get(
       usuarios: {
         registrados: Number(r.usuarios),
         leads: Number(r.leads),
+        cuentasEliminadas: Number(r.cuentas_eliminadas),
+        cuentasEliminadas30d: Number(r.cuentas_eliminadas_30d),
         busquedas: Number(r.busquedas),
         descargas: Number(r.descargas),
         notificacionesActivas: Number(r.notificaciones_activas),

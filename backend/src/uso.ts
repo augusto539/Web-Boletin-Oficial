@@ -74,8 +74,10 @@ usoRouter.post(
     const formato = typeof req.body?.formato === "string" ? req.body.formato : "";
     if (!TIPOS_DESCARGA.has(tipo)) return res.status(400).json({ error: "Tipo de descarga inválido." });
     if (!FORMATOS.has(formato)) return res.status(400).json({ error: "Formato de descarga inválido." });
-    // El id solo sirve para fichas y para el anuario (el año).
-    const conEntidad = tipo === "sociedad" || tipo === "persona" || tipo === "informe_anuario";
+    // El id solo sirve para fichas, el anuario (el año) y el índice mensual
+    // (el período como AAAAMM).
+    const conEntidad =
+      tipo === "sociedad" || tipo === "persona" || tipo === "informe_anuario" || tipo === "informe_indice_mensual";
     const entidadId = conEntidad && Number.isFinite(req.body?.entidadId) ? Math.trunc(req.body.entidadId) : null;
 
     await pool()

@@ -43,6 +43,8 @@ export const TITULOS: Record<string, string> = {
   "/ia": "Consultá INGcome desde Claude, ChatGPT y otros asistentes de IA | INGcome",
   "/informes/indice-mensual": "Índice mensual de sociedades constituidas en Mendoza | INGcome",
   "/acerca": "Quiénes somos, metodología y cómo citarnos | INGcome",
+  "/cuenta": "Mi cuenta | INGcome",
+  "/baja": "Darme de baja | INGcome",
   "/busqueda-avanzada": "Búsqueda avanzada de sociedades | INGcome",
   "/notificaciones": "Alertas por mail | INGcome",
   "/login": "Ingresar | INGcome",
@@ -143,7 +145,7 @@ export const METODOLOGIA_INDICE: Array<{ titulo: string; texto: string }> = [
 // Meses con un problema de datos conocido, que se muestran con su nota.
 export const NOTAS_PERIODO_INDICE: Record<string, string> = {
   "2026-07":
-    "Cifra posiblemente incompleta. Es el único mes de 2026 en que el Registro Nacional de Sociedades tiene más constituciones que esta base (184 contra 157, contando por fecha de contrato), y varios días de julio tienen muy pocas publicaciones cargadas. Lo estamos revisando.",
+    "Cifra incompleta: faltan unas 50 sociedades. Cruzando con el Registro Nacional de Sociedades, de las constituidas entre fines de junio y fines de julio de 2026 falta en esta base entre el 26 % y el 50 % según la semana, contra un 7 % habitual. Varios boletines de julio quedaron cargados a medias y se van a volver a procesar.",
 };
 
 // ── Quiénes somos, metodología y cómo citarnos (/acerca) ──────────────────

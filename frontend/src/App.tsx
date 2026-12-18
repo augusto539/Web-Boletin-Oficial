@@ -81,6 +81,8 @@ const Terminos = lazy(() => import("./pages/Terminos"));
 const ConectarIA = lazy(() => import("./pages/ConectarIA"));
 const InformeIndiceMensual = lazy(() => import("./pages/InformeIndiceMensual"));
 const Acerca = lazy(() => import("./pages/Acerca"));
+const Cuenta = lazy(() => import("./pages/Cuenta"));
+const BajaLista = lazy(() => import("./pages/BajaLista"));
 const RestablecerContrasena = lazy(
   () => import("./pages/RestablecerContrasena"),
 );
@@ -244,6 +246,8 @@ export default function App() {
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/ia" element={<ConectarIA />} />
           <Route path="/acerca" element={<Acerca />} />
+          <Route path="/cuenta" element={<Cuenta />} />
+          <Route path="/baja" element={<BajaLista />} />
           <Route
             path="/admin"
             element={

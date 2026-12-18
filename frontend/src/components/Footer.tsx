@@ -3,6 +3,41 @@ import { FlechaIcon } from "./FlechaIcon";
 import { Logo } from "./Logo";
 import { EMAIL_BAJA_DATOS, EMAIL_CONTACTO, FUENTES } from "../lib/constantes";
 
+type Enlace = { to: string; texto: string; state?: { scrollTo: string } };
+
+const EXPLORAR: Enlace[] = [
+  { to: "/sociedades", texto: "Directorio de sociedades" },
+  { to: "/sociedades/recientes", texto: "Constituidas recientemente" },
+  { to: "/busqueda-avanzada", texto: "Búsqueda avanzada" },
+  { to: "/informes", texto: "Informes y anuarios" },
+  { to: "/informes/indice-mensual", texto: "Índice mensual" },
+  { to: "/notificaciones", texto: "Alertas por mail" },
+];
+
+const INSTITUCIONAL: Enlace[] = [
+  { to: "/acerca", texto: "Quiénes somos, metodología y cómo citarnos" },
+  // La landing lee state.scrollTo y baja hasta la sección (Landing.tsx).
+  { to: "/", texto: "Preguntas frecuentes", state: { scrollTo: "faq" } },
+  { to: "/ia", texto: "Consultá desde tu asistente de IA" },
+];
+
+function FooterGrupo({ titulo, enlaces }: { titulo: string; enlaces: Enlace[] }) {
+  return (
+    <>
+      <h3 className="mt-6 mb-2 text-xs font-bold uppercase tracking-widest text-white/40">{titulo}</h3>
+      <ul className="space-y-1 text-sm">
+        {enlaces.map((e) => (
+          <li key={e.texto}>
+            <Link to={e.to} state={e.state} className="text-white/80 underline-offset-4 hover:underline">
+              {e.texto}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function Footer() {
   return (
     <footer className="bg-carbon text-white">
@@ -12,43 +47,8 @@ export function Footer() {
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
             Información societaria de Mendoza, estructurada a partir de fuentes públicas.
           </p>
-          <ul className="mt-4 space-y-1 text-sm">
-            <li>
-              <Link to="/sociedades" className="text-white/80 underline-offset-4 hover:underline">
-                Directorio de sociedades
-              </Link>
-            </li>
-            <li>
-              <Link to="/sociedades/recientes" className="text-white/80 underline-offset-4 hover:underline">
-                Constituidas recientemente
-              </Link>
-            </li>
-            <li>
-              <Link to="/informes" className="text-white/80 underline-offset-4 hover:underline">
-                Informes y anuarios
-              </Link>
-            </li>
-            <li>
-              <Link to="/notificaciones" className="text-white/80 underline-offset-4 hover:underline">
-                Alertas por mail
-              </Link>
-            </li>
-            <li>
-              <Link to="/informes/indice-mensual" className="text-white/80 underline-offset-4 hover:underline">
-                Índice mensual
-              </Link>
-            </li>
-            <li>
-              <Link to="/acerca" className="text-white/80 underline-offset-4 hover:underline">
-                Quiénes somos, metodología y cómo citarnos
-              </Link>
-            </li>
-            <li>
-              <Link to="/ia" className="text-white/80 underline-offset-4 hover:underline">
-                Consultá desde tu asistente de IA
-              </Link>
-            </li>
-          </ul>
+          <FooterGrupo titulo="Explorar" enlaces={EXPLORAR} />
+          <FooterGrupo titulo="INGcome" enlaces={INSTITUCIONAL} />
           <p className="mt-4 text-sm text-white/60">
             Contacto:{" "}
             <a href={`mailto:${EMAIL_CONTACTO}`} className="text-white/90 underline underline-offset-4">

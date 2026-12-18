@@ -29,8 +29,8 @@ export function jwtSecret(): string {
 const ACCESS_TTL = "15m";
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
 
-const BCRYPT_ROUNDS = 12;
-const MIN_PASSWORD = 8;
+export const BCRYPT_ROUNDS = 12;
+export const MIN_PASSWORD = 8;
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 interface UsuarioRow {
@@ -61,7 +61,7 @@ function firmarAccessToken(u: UsuarioPublico): string {
 
 // El refresh token viaja en crudo al cliente (en la cookie); en la base
 // guardamos solo su sha256, así un dump de la tabla no expone tokens usables.
-function hashToken(raw: string): string {
+export function hashToken(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
@@ -96,7 +96,7 @@ function setCookies(res: Response, accessToken: string, refreshToken: string) {
   });
 }
 
-function clearCookies(res: Response) {
+export function clearCookies(res: Response) {
   res.clearCookie("access_token", { ...cookieBase, path: "/" });
   res.clearCookie("refresh_token", { ...cookieBase, path: "/api/auth" });
 }

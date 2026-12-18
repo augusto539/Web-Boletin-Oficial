@@ -16,6 +16,9 @@ export interface EstadisticasAdmin {
   usuarios: {
     registrados: number;
     leads: number;
+    /** Registro anónimo (migración 063): total y últimos 30 días. */
+    cuentasEliminadas: number;
+    cuentasEliminadas30d: number;
     busquedas: number;
     descargas: number;
     notificacionesActivas: number;
@@ -515,4 +518,43 @@ export interface UsoAdmin {
 
 export function obtenerUsoAdmin(desde: string, hasta: string): Promise<UsoAdmin> {
   return get(`/api/admin/uso?${new URLSearchParams({ desde, hasta })}`);
+}
+
+// Mail del Índice mensual (backend/src/mailIndice.ts).
+export interface EnvioIndice {
+  periodo: string;
+  prueba: boolean;
+  destinatarios: number;
+  fallidos: number;
+  enviadoEl: string;
+}
+
+export interface EstadoMailIndice {
+  ultimoPeriodo: string | null;
+  suscriptores: number;
+  envios: EnvioIndice[];
+}
+
+export function obtenerEstadoMailIndice(): Promise<EstadoMailIndice> {
+  return get("/api/admin/indice-mensual");
+}
+
+export function urlVistaPreviaIndice(periodo: string): string {
+  return `${API}/api/admin/indice-mensual/vista-previa/${periodo}`;
+}
+
+export function enviarPruebaIndice(periodo: string, mail: string): Promise<{ ok: boolean; mail: string }> {
+  return pedirConMensaje("/api/admin/indice-mensual/prueba", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ periodo, mail }),
+  });
+}
+
+export function enviarIndiceALista(periodo: string): Promise<{ ok: boolean; enviados: number; fallidos: number }> {
+  return pedirConMensaje("/api/admin/indice-mensual/enviar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ periodo }),
+  });
 }

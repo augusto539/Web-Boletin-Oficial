@@ -28,7 +28,8 @@ export type TipoDescarga =
   | "informe_analisis_redes"
   | "informe_red_societaria"
   | "informe_pandemia"
-  | "informe_macro";
+  | "informe_macro"
+  | "informe_indice_mensual";
 
 // Fire-and-forget: mismo criterio que registrarBusqueda (historialApi.ts) --
 // no bloquea la descarga ni rompe nada si falla (usuario anónimo -> 401,

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { DescargarIcon } from "../components/DescargarIcon";
 import { FormularioLista } from "../components/FormularioLista";
 import { GraficoBarras } from "../components/GraficoBarras";
 import { GraficoBarrasHorizontal } from "../components/GraficoBarrasHorizontal";
 import { Reveal } from "../components/Reveal";
+import { ModalRegistro } from "../components/auth/ModalRegistro";
+import { registrarDescarga } from "../lib/descargasApi";
 import { fecha } from "../lib/format";
 import {
   type EdicionIndice,
@@ -19,6 +22,7 @@ import {
   NOTAS_PERIODO_INDICE,
   nombrePeriodo,
 } from "../lib/paginasTextos";
+import { useAccionConSesion } from "../lib/useAccionConSesion";
 import NotFound from "./NotFound";
 
 const VINO = "#691824";
@@ -34,6 +38,8 @@ export default function InformeIndiceMensual() {
   // undefined = cargando, null = no existe.
   const [edicion, setEdicion] = useState<EdicionIndice | null | undefined>(undefined);
   const [error, setError] = useState(false);
+  const [generando, setGenerando] = useState(false);
+  const { modalAbierto, ejecutar, alExito, cerrar } = useAccionConSesion();
 
   useEffect(() => {
     obtenerSerieIndice().then(setSerie).catch(() => setError(true));
@@ -63,6 +69,23 @@ export default function InformeIndiceMensual() {
       color: p.periodo === periodo ? VINO : NOTAS_PERIODO_INDICE[p.periodo] ? "#e5d5d8" : VINO_CLARO,
     }));
   }, [serie, periodo]);
+
+  // PDF de la edición que se está viendo. Mismo circuito que el anuario:
+  // pide cuenta (ModalRegistro) y registra la descarga.
+  async function descargar() {
+    if (!edicion || !serie) return;
+    setGenerando(true);
+    try {
+      const i = serie.serie.findIndex((p) => p.periodo === edicion.periodo);
+      const ultimos = serie.serie.slice(Math.max(0, i - MESES_GRAFICO + 1), i + 1);
+      const { exportarIndiceMensualPDF } = await import("../lib/exportarInforme");
+      await exportarIndiceMensualPDF(edicion, ultimos, serie.referencia);
+      // entidad_id es numérico: el período va como AAAAMM (202611).
+      registrarDescarga("informe_indice_mensual", "pdf", Number(edicion.periodo.replace("-", "")), `Índice mensual ${edicion.periodo}`);
+    } finally {
+      setGenerando(false);
+    }
+  }
 
   if (edicion === null) return <NotFound />;
 
@@ -101,7 +124,23 @@ export default function InformeIndiceMensual() {
               </>
             )}
           </p>
-          <h1 className="mt-4 text-4xl font-bold md:text-5xl">{titulo}</h1>
+          <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+            <h1 className="text-4xl font-bold md:text-5xl">{titulo}</h1>
+            <button
+              type="button"
+              onClick={() => ejecutar(descargar)}
+              disabled={!edicion || !serie || generando}
+              className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-vino px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-vino-oscuro disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {generando ? (
+                "Generando…"
+              ) : (
+                <>
+                  <DescargarIcon /> Descargar PDF
+                </>
+              )}
+            </button>
+          </div>
           <p className="mt-4 max-w-3xl text-lg leading-relaxed text-carbon/70">{BAJADA_INDICE}</p>
           {serie && (
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-carbon/60">
@@ -235,6 +274,9 @@ export default function InformeIndiceMensual() {
           </section>
         </Reveal>
       </div>
+      {modalAbierto && (
+        <ModalRegistro titulo="Registrate gratis para descargar" onExito={alExito} onCerrar={cerrar} />
+      )}
     </main>
   );
 }

@@ -232,6 +232,7 @@ export function EstadisticasAdminPDF({
             ["Búsquedas", num(us.busquedas)],
             ["Descargas", num(us.descargas)],
             ["Notificaciones activas", num(us.notificacionesActivas)],
+            ["Cuentas eliminadas (total / 30 días)", `${num(us.cuentasEliminadas)} / ${num(us.cuentasEliminadas30d)}`],
           ]}
         />
         <Pie generado={generado} />

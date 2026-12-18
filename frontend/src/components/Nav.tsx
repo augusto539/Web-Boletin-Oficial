@@ -2,12 +2,24 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useConfiguracion } from "../lib/configuracion";
-import { scrollToSection } from "../lib/scroll";
 import { CerrarIcon } from "./CerrarIcon";
 import { Logo } from "./Logo";
 import { MenuIcon } from "./MenuIcon";
 
-const SECCIONES = [{ id: "faq", etiqueta: "Preguntas frecuentes" }];
+// Páginas de la barra (desktop y mobile). "Preguntas frecuentes" salió de
+// acá: era un ancla de la landing que, desde cualquier otra página, te
+// sacaba a la home; ahora está en el footer. Entró el directorio, que era el
+// único índice navegable de la base y solo se llegaba desde el footer.
+const PAGINAS: Array<{ to: string; etiqueta: string; soloSiBusquedaAvanzada?: boolean }> = [
+  { to: "/sociedades", etiqueta: "Directorio" },
+  { to: "/busqueda-avanzada", etiqueta: "Búsqueda avanzada", soloSiBusquedaAvanzada: true },
+  { to: "/informes", etiqueta: "Informes" },
+  { to: "/notificaciones", etiqueta: "Alertas" },
+];
+
+function esActual(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
 
 export function Nav() {
   const [conFondo, setConFondo] = useState(false);
@@ -37,19 +49,11 @@ export function Nav() {
     setMenuAbierto(false);
   }, [pathname]);
 
-  function irASeccion(id: string) {
-    setMenuAbierto(false);
-    if (pathname === "/") {
-      scrollToSection(`#${id}`);
-    } else {
-      navigate("/", { state: { scrollTo: id } });
-    }
-  }
-
   // Sobre el hero bordó la nav es transparente con texto blanco; al scrollear
   // (o fuera de la landing, o con el menú mobile abierto) pasa a blanco con
   // texto oscuro.
   const claro = pathname === "/" && !conFondo && !menuAbierto;
+  const paginas = PAGINAS.filter((p) => !p.soloSiBusquedaAvanzada || puedeVerBusquedaAvanzada);
 
   return (
     <header
@@ -63,43 +67,21 @@ export function Nav() {
         </Link>
 
         <div className="hidden items-center gap-8 md:flex">
-          {puedeVerBusquedaAvanzada && (
-            <Link
-              to="/busqueda-avanzada"
-              className={`text-sm transition-opacity hover:opacity-70 ${
-                claro ? "text-white" : "text-carbon"
-              }`}
-            >
-              Búsqueda avanzada
-            </Link>
-          )}
-          <Link
-            to="/informes"
-            className={`text-sm transition-opacity hover:opacity-70 ${
-              claro ? "text-white" : "text-carbon"
-            }`}
-          >
-            Informes
-          </Link>
-          <Link
-            to="/notificaciones"
-            className={`text-sm transition-opacity hover:opacity-70 ${
-              claro ? "text-white" : "text-carbon"
-            }`}
-          >
-            Notificaciones
-          </Link>
-          {SECCIONES.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => irASeccion(s.id)}
-              className={`cursor-pointer text-sm transition-opacity hover:opacity-70 ${
-                claro ? "text-white" : "text-carbon"
-              }`}
-            >
-              {s.etiqueta}
-            </button>
-          ))}
+          {paginas.map((p) => {
+            const actual = esActual(pathname, p.to);
+            return (
+              <Link
+                key={p.to}
+                to={p.to}
+                aria-current={actual ? "page" : undefined}
+                className={`text-sm underline-offset-8 transition-opacity hover:opacity-70 ${
+                  claro ? "text-white" : "text-carbon"
+                } ${actual ? "font-bold underline decoration-vino decoration-2" : ""}`}
+              >
+                {p.etiqueta}
+              </Link>
+            );
+          })}
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
@@ -115,9 +97,16 @@ export function Nav() {
                   Admin
                 </Link>
               )}
-              <span className={`text-sm font-bold ${claro ? "text-white" : "text-carbon"}`}>
+              <Link
+                to="/cuenta"
+                title="Mi cuenta"
+                aria-current={pathname === "/cuenta" ? "page" : undefined}
+                className={`text-sm font-bold underline-offset-8 transition-opacity hover:opacity-70 ${
+                  claro ? "text-white" : "text-carbon"
+                } ${pathname === "/cuenta" ? "underline decoration-vino decoration-2" : ""}`}
+              >
                 {usuario.nombre}
-              </span>
+              </Link>
               <button
                 onClick={cerrarSesion}
                 className={`cursor-pointer rounded-full px-5 py-2 text-sm font-bold transition-transform hover:scale-105 ${
@@ -163,31 +152,17 @@ export function Nav() {
       {menuAbierto && (
         <div className="border-t border-carbon/10 bg-white px-6 py-4 md:hidden">
           <div className="flex flex-col">
-            {puedeVerBusquedaAvanzada && (
+            {paginas.map((p) => (
               <Link
-                to="/busqueda-avanzada"
-                className="rounded-xl px-3 py-3 text-sm text-carbon hover:bg-humo"
+                key={p.to}
+                to={p.to}
+                aria-current={esActual(pathname, p.to) ? "page" : undefined}
+                className={`rounded-xl px-3 py-3 text-sm text-carbon hover:bg-humo ${
+                  esActual(pathname, p.to) ? "bg-humo font-bold" : ""
+                }`}
               >
-                Búsqueda avanzada
+                {p.etiqueta}
               </Link>
-            )}
-            <Link to="/informes" className="rounded-xl px-3 py-3 text-sm text-carbon hover:bg-humo">
-              Informes
-            </Link>
-            <Link
-              to="/notificaciones"
-              className="rounded-xl px-3 py-3 text-sm text-carbon hover:bg-humo"
-            >
-              Notificaciones
-            </Link>
-            {SECCIONES.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => irASeccion(s.id)}
-                className="cursor-pointer rounded-xl px-3 py-3 text-left text-sm text-carbon hover:bg-humo"
-              >
-                {s.etiqueta}
-              </button>
             ))}
           </div>
 
@@ -195,7 +170,9 @@ export function Nav() {
             {cargando ? null : usuario ? (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-3">
-                  <span className="text-sm font-bold text-carbon">{usuario.nombre}</span>
+                  <Link to="/cuenta" className="text-sm font-bold text-carbon">
+                    {usuario.nombre} <span className="font-normal text-carbon/50">· Mi cuenta</span>
+                  </Link>
                   {usuario.admin && (
                     <Link to="/admin" className="text-sm text-vino underline-offset-4 hover:underline">
                       Admin

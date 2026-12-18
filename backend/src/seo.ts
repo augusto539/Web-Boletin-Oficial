@@ -3827,6 +3827,8 @@ const DISALLOW_COMUNES = [
   "Disallow: /notificaciones",
   "Disallow: /olvide-contrasena",
   "Disallow: /restablecer-contrasena",
+  "Disallow: /cuenta",
+  "Disallow: /baja",
 ];
 
 seoRouter.get("/robots.txt", (_req: Request, res: Response) => {

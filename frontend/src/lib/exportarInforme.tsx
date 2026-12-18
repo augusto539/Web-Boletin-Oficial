@@ -1,6 +1,7 @@
 import { pdf } from "@react-pdf/renderer";
 import { InformeActividadesClaePDF } from "../components/pdf/InformeActividadesClaePDF";
 import { InformeAnalisisRedesPDF } from "../components/pdf/InformeAnalisisRedesPDF";
+import { InformeIndiceMensualPDF } from "../components/pdf/InformeIndiceMensualPDF";
 import { InformeMacroPDF } from "../components/pdf/InformeMacroPDF";
 import { InformePandemiaPDF } from "../components/pdf/InformePandemiaPDF";
 import { InformeRedSocietariaPDF } from "../components/pdf/InformeRedSocietariaPDF";
@@ -21,6 +22,7 @@ import { InformeNichoAgenciasViajesPDF } from "../components/pdf/InformeNichoAge
 import { InformeNichoSeguridadPrivadaPDF } from "../components/pdf/InformeNichoSeguridadPrivadaPDF";
 import { InformeNichoServiciosProfesionalesPDF } from "../components/pdf/InformeNichoServiciosProfesionalesPDF";
 import { InformeNichoSoftwarePDF } from "../components/pdf/InformeNichoSoftwarePDF";
+import type { EdicionIndice, PuntoSerie } from "./indiceApi";
 import type { Anuario, DepartamentoActivo, EntidadNicho, InformeMacro, InformePandemia, InformeRed } from "./informesApi";
 
 // Duplicado a propósito (no importado de exportarFicha.tsx): ese módulo se
@@ -141,6 +143,13 @@ export async function exportarMujeresFundadorasPDF() {
 export async function exportarActividadesClaePDF() {
   const blob = await pdf(<InformeActividadesClaePDF />).toBlob();
   descargarBlob(blob, "actividades-clae-en-mendoza.pdf");
+}
+
+export async function exportarIndiceMensualPDF(edicion: EdicionIndice, ultimos: PuntoSerie[], referencia: string) {
+  const blob = await pdf(
+    <InformeIndiceMensualPDF edicion={edicion} ultimos={ultimos} referencia={referencia} />,
+  ).toBlob();
+  descargarBlob(blob, `sociedades-constituidas-mendoza-${edicion.periodo}.pdf`);
 }
 
 export async function exportarMacroPDF(datos: InformeMacro) {

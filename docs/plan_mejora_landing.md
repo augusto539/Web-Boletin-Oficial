@@ -766,10 +766,33 @@ filtrado a Mendoza.
   2023 8/43, 2024 8/35, 2025 7/35, 2026 4/18.
 - El Registro tarda en dar de alta: noviembre de 2026 tiene 69 filas contra
   211 de la base por contrato.
-- **Julio de 2026** es el único mes de 2026 en que el Registro supera a la base
-  (184 contra 157). Varios días de ese mes tienen muy pocas publicaciones
-  cargadas (1 el 06/07, 1 el 16/07, 3 el 13/07 y el 24/07). Hay que revisar si
-  faltan edictos; mientras, la página lo marca con una nota.
+- **Julio de 2026 está incompleto (revisado el 18/12/2026).** Todos los
+  boletines están registrados (números de edición correlativos), pero varios
+  trajeron muy pocos edictos: 1 el 06/07 y el 16/07, 3 el 13/07 y el 24/07, 4
+  el 17/07, 6 el 15/07 y el 27/07, contra unos 11 habituales. Cruzando el
+  Registro Nacional por semana de contrato (por CUIT o por nombre normalizado),
+  la parte que falta en la base es del 6-8 % en mayo y junio, pero sube a
+  26 % (semana del 29/06), 50 % (06/07), 39 % (13/07) y 29 % (20/07), y vuelve
+  al 6 % el 27/07. Son unas 50 sociedades faltantes, que coinciden con lo que
+  les falta a los días flojos. Esos boletines vinieron de la carga histórica
+  de julio (registrados entre el 11 y el 27/07), no del job diario. Hay que
+  reprocesarlos con el pipeline.
+- **Confirmado contra los PDFs (18/12/2026).** Se bajaron del sitio oficial
+  las ediciones 32629 (06/07), 32635 (16/07), 32728 (30/11) y 32729 (01/12),
+  y se buscaron por nombre las constituciones del texto en la base:
+  - 06/07: 6 constituciones en el PDF, 2 en la base (faltan Block Training,
+    Ianagro Global, Filo Verde y Frío del Oeste).
+  - 16/07: 11 en el PDF, 4 en la base (faltan 7: Areon Energy, Frío y Pan,
+    Grupo Doca, Lavallefix, Nexolta, Gealtec y Agroquinte).
+  - 01/12: 4 en el PDF, 1 en la base (faltan Zero Group, Sosqasa y Cotton
+    Project; Mega Group ya estaba por una publicación anterior).
+  - 30/11: sin faltantes. El edicto de «Tesla Materiales» es un cambio de
+    razón social, no una constitución.
+  Es un piso: el cruce es por nombre y solo vio los nombres que la búsqueda
+  de texto pudo extraer. La sección «Contratos Sociales» estaba en los cuatro
+  PDFs, así que el problema no es que falte la sección sino que la
+  extracción dejó edictos afuera. Hay que reprocesar los boletines de julio
+  y el del 01/12 con el pipeline y revisar por qué se perdieron.
 
 ## Anexo A. Consultas de producción (18/12/2026, solo lectura)
 

@@ -3,25 +3,25 @@ import { Resend } from "resend";
 // Wrapper de mail transaccional (bienvenida, reset de contraseña). MAIL_FROM
 // usa el dominio propio verificado en Resend (ingcome.com.ar).
 let resendSingleton: Resend | null = null;
-function resend(): Resend {
+export function resend(): Resend {
   if (!resendSingleton) {
     resendSingleton = new Resend(process.env.RESEND_API_KEY);
   }
   return resendSingleton;
 }
 
-function mailFrom(): string {
+export function mailFrom(): string {
   return process.env.MAIL_FROM ?? "INGcome <no-responder@ingcome.com.ar>";
 }
 
-const VINO = "#691824";
+export const VINO = "#691824";
 const CARBON = "#191d20";
 const HUMO = "#efefef";
 
 // Los clientes de mail ignoran hojas de estilo externas, así que todo va con
 // estilos inline. Layout compartido entre todas las plantillas. La tarjeta
 // ocupa el 80% del ancho (10% de fondo gris a cada lado).
-function layout(contenidoHtml: string): string {
+export function layout(contenidoHtml: string): string {
   return `<!doctype html>
 <html>
   <body style="margin:0;padding:0;background:${HUMO};font-family:Arial,Helvetica,sans-serif;color:${CARBON};">
@@ -31,7 +31,9 @@ function layout(contenidoHtml: string): string {
           <table role="presentation" width="80%" cellpadding="0" cellspacing="0" style="width:80%;min-width:280px;background:#ffffff;border-radius:24px;overflow:hidden;">
             <tr>
               <td style="background:${VINO};padding:24px 32px;">
-                <img src="${sitioUrl()}/brand/horizontal-blanco.svg" alt="INGcome" height="28" style="display:block;border:0;" />
+                <!-- PNG y no SVG: Gmail no muestra imágenes SVG. Si la imagen no
+                     carga (bloqueo de imágenes), el alt queda legible en blanco. -->
+                <img src="${sitioUrl()}/brand/horizontal-blanco.png" alt="INGcome" width="134" height="32" style="display:block;border:0;color:#ffffff;font-size:22px;font-weight:bold;" />
               </td>
             </tr>
             <tr>
@@ -56,7 +58,7 @@ interface DestinatarioMail {
 // loguea. El alta de cuenta no puede depender de que el mail salga bien.
 export async function enviarBienvenida(usuario: DestinatarioMail): Promise<void> {
   const html = layout(`
-    <h1 style="margin:0 0 12px;font-size:22px;">¡Bienvenido/a, ${usuario.nombre}!</h1>
+    <h1 style="margin:0 0 12px;font-size:22px;">¡Bienvenido/a, ${esc(usuario.nombre)}!</h1>
     <p style="margin:0 0 4px;line-height:1.5;color:#5a5f63;">
       Tu cuenta en INGcome ya está lista. Ya podés buscar sociedades y personas del
       Boletín Oficial de Mendoza, explorar la red de vínculos entre empresas y
@@ -97,13 +99,13 @@ export interface NovedadNotificacion {
   idPdf: string | null;
 }
 
-function sitioUrl(): string {
+export function sitioUrl(): string {
   return process.env.FRONTEND_URL ?? "http://localhost:5173";
 }
 
 // Escapa para interpolar texto de la base (descripciones del LLM, nombres)
 // dentro del HTML del mail.
-function esc(v: string): string {
+export function esc(v: string): string {
   return v
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -169,7 +171,7 @@ export async function enviarNotificacionActualizaciones(
   const html = layout(`
     <h1 style="margin:0 0 12px;font-size:22px;">Hay ${plural} en tu seguimiento</h1>
     <p style="margin:0 0 20px;line-height:1.5;color:#5a5f63;">
-      ${usuario.nombre}, esto apareció en el Boletín Oficial de Mendoza sobre lo que
+      ${esc(usuario.nombre)}, esto apareció en el Boletín Oficial de Mendoza sobre lo que
       seguís:
     </p>
     ${novedades.map(bloqueNovedad).join("")}
@@ -331,5 +333,30 @@ export async function enviarResetContrasena(usuario: DestinatarioMail, link: str
     if (error) throw error;
   } catch (err) {
     console.error("Error enviando mail de reset de contraseña:", err);
+  }
+}
+
+// Confirmación de cuenta eliminada (DELETE /api/auth/cuenta). Nunca lanza.
+export async function enviarCuentaEliminada(usuario: DestinatarioMail): Promise<void> {
+  const html = layout(`
+    <h1 style="margin:0 0 12px;font-size:22px;">Eliminamos tu cuenta</h1>
+    <p style="margin:0 0 12px;line-height:1.5;color:#5a5f63;">
+      Hola, ${esc(usuario.nombre)}. Como pediste, eliminamos tu cuenta de INGcome junto con
+      tus alertas, tu historial de búsquedas y descargas, y tus suscripciones a nuestros mails.
+    </p>
+    <p style="margin:0;line-height:1.5;color:#5a5f63;">
+      Si no fuiste vos, respondé este mail. Podés volver a registrarte cuando quieras.
+    </p>
+  `);
+  try {
+    const { error } = await resend().emails.send({
+      from: mailFrom(),
+      to: usuario.mail,
+      subject: "Eliminamos tu cuenta de INGcome",
+      html,
+    });
+    if (error) throw error;
+  } catch (err) {
+    console.error("Error enviando mail de cuenta eliminada:", err);
   }
 }

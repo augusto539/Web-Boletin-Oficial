@@ -12,6 +12,7 @@ import { calcularMetricasRedSiFaltan, recalcularMetricasRed } from "./redMetrica
 import pluralize from "pluralize";
 import { postgraphile } from "postgraphile";
 import { adminRouter } from "./admin.js";
+import { indiceEnviosRouter } from "./mailIndice.js";
 import { authRouter, requireAdmin, usuarioDesdeToken } from "./auth.js";
 import {
   cargarConfiguracion,
@@ -27,6 +28,7 @@ import { historialRouter } from "./historial.js";
 import { informesPublicoRouter, recalcularInformes } from "./informes.js";
 import { informesNichoRouter } from "./informesNicho.js";
 import { leadsRouter } from "./leads.js";
+import { cuentaRouter } from "./cuenta.js";
 import { notificacionesRouter, procesarNotificaciones } from "./notificaciones.js";
 import { cargarProcesos, procesoActivo, procesosRouter } from "./procesos.js";
 import { seoRouter } from "./seo.js";
@@ -132,7 +134,10 @@ app.use("/api", limitadorApi);
 app.use("/graphql", limitadorGraphql);
 
 // Auth (REST) va antes de PostGraphile; son rutas separadas de la API GraphQL.
+// Antes que /api/auth: ver el comentario de cuenta.ts.
+app.use("/api/auth/cuenta", cuentaRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/admin/indice-mensual", requireAdmin(), indiceEnviosRouter);
 app.use("/api/admin", requireAdmin(), adminRouter);
 app.use("/api/admin", requireAdmin(), configuracionAdminRouter);
 app.use("/api/admin", requireAdmin(), procesosRouter);

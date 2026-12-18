@@ -34,6 +34,7 @@ export const TIPOS_VALIDOS = new Set([
   "informe_red_societaria",
   "informe_pandemia",
   "informe_macro",
+  "informe_indice_mensual",
 ]);
 const FORMATOS_VALIDOS = new Set(["pdf", "excel"]);
 
