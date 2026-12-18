@@ -9,7 +9,7 @@ import { pool, requireUsuario } from "./auth.js";
 // en admin.ts).
 export const descargasRouter = Router();
 
-const TIPOS_VALIDOS = new Set([
+export const TIPOS_VALIDOS = new Set([
   "sociedad",
   "persona",
   "informe_departamentos",

@@ -153,6 +153,25 @@ export function obtenerGastoAnthropicAdmin(): Promise<GastoAnthropic> {
   return get("/api/admin/gasto-anthropic");
 }
 
+export type RangoGasto = "mes" | "anio" | "todo";
+export type GranularidadGasto = "dia" | "mes" | "anio";
+
+export interface SerieGasto {
+  rango: RangoGasto;
+  granularidad: GranularidadGasto;
+  /** periodo = primer día del período (YYYY-MM-DD, hora Mendoza). */
+  puntos: { periodo: string; costo: number; llamadas: number }[];
+  /** Ajustes manuales (gasto previo a la tabla), fuera de la serie. */
+  ajustes: { fecha: string; costo: number; nota: string }[];
+}
+
+export function obtenerSerieGastoAdmin(
+  rango: RangoGasto,
+  granularidad: GranularidadGasto,
+): Promise<SerieGasto> {
+  return get(`/api/admin/gasto-anthropic/serie?rango=${rango}&granularidad=${granularidad}`);
+}
+
 export function obtenerUsuariosAdmin(
   first: number,
   offset: number,
@@ -470,4 +489,23 @@ export function obtenerEvolucionAdmin(
   if (desde) q.set("desde", desde);
   if (hasta) q.set("hasta", hasta);
   return get(`/api/admin/evolucion?${q}`);
+}
+
+// Qué busca y descarga la gente, sin saber quién (backend/src/uso.ts).
+export interface UsoAdmin {
+  desde: string;
+  hasta: string;
+  granularidad: "dia" | "mes";
+  periodos: { periodo: string; busquedas: number; sinResultados: number; descargas: number }[];
+  busquedasPorTipo: { tipo: string; n: number; sinResultados: number }[];
+  topTerminos: { tipo: string; termino: string; n: number; resultadosPromedio: number }[];
+  sinResultados: { tipo: string; termino: string; n: number }[];
+  cuits: { clase: "persona" | "empresa" | "otro"; n: number; sinResultados: number }[];
+  descargasPorTipo: { tipo: string; formato: string; n: number }[];
+  topFichas: { tipo: "sociedad" | "persona"; id: string; nombre: string; n: number }[];
+  primerRegistro: string | null;
+}
+
+export function obtenerUsoAdmin(desde: string, hasta: string): Promise<UsoAdmin> {
+  return get(`/api/admin/uso?${new URLSearchParams({ desde, hasta })}`);
 }

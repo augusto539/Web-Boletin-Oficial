@@ -5,8 +5,10 @@ import type {
   FilaRankingRed,
   GastoAnthropic,
   MetricasRedAdmin,
+  UsoAdmin,
 } from "../../lib/adminApi";
 import { fecha } from "../../lib/format";
+import { ETIQUETAS_TIPO, ETIQUETAS_TIPO_DESCARGA } from "../../lib/etiquetasUso";
 import { etiquetaCorta, MESES, recortar } from "../../lib/evolucionFormato";
 import { CARBON, estilosPDF as e, HUMO, VINO } from "./estilosPDF";
 import { SerieTemporalPDF, TablaPDF } from "./SerieTemporalPDF";
@@ -160,12 +162,14 @@ export function EstadisticasAdminPDF({
   gasto,
   red,
   evolucion,
+  uso,
   generado,
 }: {
   est: EstadisticasAdmin;
   gasto: GastoAnthropic | null;
   red: MetricasRedAdmin | null;
   evolucion: EvolucionAdmin | null;
+  uso?: UsoAdmin | null;
   /** Momento de la foto (ISO). */
   generado: string;
 }) {
@@ -348,6 +352,7 @@ export function EstadisticasAdminPDF({
       </Page>
 
       {evolucion && <PaginasEvolucion d={evolucion} generado={generado} />}
+      {uso && <PaginaUso d={uso} generado={generado} />}
     </Document>
   );
 }
@@ -656,5 +661,121 @@ function PaginasEvolucion({
         <Pie generado={generado} />
       </Page>
     </>
+  );
+}
+
+// Uso anónimo (qué se busca y se descarga): en el PDF va el rango elegido en pantalla.
+function PaginaUso({ d, generado }: { d: UsoAdmin; generado: string }) {
+  const periodos = d.periodos;
+  const etiquetas = periodos.map((p) => {
+    const [a, m, dia] = p.periodo.split("-");
+    return d.granularidad === "mes" ? `${MESES[Number(m) - 1]} ${a!.slice(2)}` : `${dia}/${m}`;
+  });
+  const busquedas = d.busquedasPorTipo.reduce((t, x) => t + x.n, 0);
+  const sinResultados = d.busquedasPorTipo.reduce((t, x) => t + x.sinResultados, 0);
+  const descargas = d.descargasPorTipo.reduce((t, x) => t + x.n, 0);
+  const cuits = (clase: string) => d.cuits.find((c) => c.clase === clase)?.n ?? 0;
+
+  const porTipo = new Map<string, { pdf: number; excel: number }>();
+  for (const x of d.descargasPorTipo) {
+    const fila = porTipo.get(x.tipo) ?? { pdf: 0, excel: 0 };
+    fila[x.formato === "excel" ? "excel" : "pdf"] += x.n;
+    porTipo.set(x.tipo, fila);
+  }
+  const descargasFilas = [...porTipo.entries()]
+    .map(([tipo, v]) => ({ tipo, ...v, total: v.pdf + v.excel }))
+    .sort((a, b) => b.total - a.total);
+
+  return (
+    <Page size="A4" style={e.pagina} wrap>
+      <View style={e.seccion}>
+        <Text style={e.tituloSeccion}>Qué busca y descarga la gente</Text>
+        <Text style={nota}>
+          Del {fecha(d.desde)} al {fecha(d.hasta)}. Uso anónimo: no se guarda quién busca o descarga; no incluye a los
+          admins.
+        </Text>
+      </View>
+
+      <Tarjetas
+        titulo="Resumen"
+        items={[
+          ["Búsquedas", num(busquedas)],
+          ["Sin resultados", `${num(sinResultados)} (${busquedas ? Math.round((100 * sinResultados) / busquedas) : 0} %)`],
+          ["Descargas", num(descargas)],
+          ["CUIT de empresas", num(cuits("empresa"))],
+          ["CUIT de personas", num(cuits("persona"))],
+        ]}
+      />
+
+      {busquedas + descargas > 0 && (
+        <SerieTemporalPDF
+          titulo={`Búsquedas y descargas por ${d.granularidad === "mes" ? "mes" : "día"}`}
+          etiquetas={etiquetas}
+          modo="barras"
+          series={[
+            { nombre: "Búsquedas", color: VINO, valores: periodos.map((p) => p.busquedas) },
+            { nombre: "Descargas", color: VINO_CLARO, valores: periodos.map((p) => p.descargas) },
+          ]}
+        />
+      )}
+
+      <View style={{ marginTop: 12 }} wrap={false}>
+        <Text style={{ fontSize: 10, fontWeight: 700 }}>Búsquedas más repetidas</Text>
+        {d.topTerminos.length > 0 ? (
+          <TablaPDF
+            columnas={["Búsqueda", "Tipo", "Veces", "Resultados"]}
+            anchos={["46%", "28%", "10%", "16%"]}
+            filas={d.topTerminos.slice(0, 15).map((t) => [
+              recortar(t.termino, 48),
+              ETIQUETAS_TIPO[t.tipo] ?? t.tipo,
+              num(t.n),
+              t.resultadosPromedio === 0 ? "ninguno" : `~${num(t.resultadosPromedio)}`,
+            ])}
+          />
+        ) : (
+          <Text style={nota}>Nada en este rango.</Text>
+        )}
+      </View>
+
+      <View style={{ marginTop: 12 }} wrap={false}>
+        <Text style={{ fontSize: 10, fontWeight: 700 }}>Búsquedas sin resultados</Text>
+        <Text style={[nota, { marginBottom: 4 }]}>Lo que la gente busca y no encuentra.</Text>
+        {d.sinResultados.length > 0 ? (
+          <TablaPDF
+            columnas={["Búsqueda", "Tipo", "Veces"]}
+            anchos={["56%", "34%", "10%"]}
+            filas={d.sinResultados.slice(0, 15).map((t) => [recortar(t.termino, 60), ETIQUETAS_TIPO[t.tipo] ?? t.tipo, num(t.n)])}
+          />
+        ) : (
+          <Text style={nota}>Ninguna búsqueda quedó sin resultados.</Text>
+        )}
+      </View>
+
+      <View style={{ marginTop: 12 }} wrap={false}>
+        <Text style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>Qué se descarga</Text>
+        {descargasFilas.length > 0 ? (
+          <TablaPDF
+            columnas={["Tipo", "PDF", "Excel", "Total"]}
+            anchos={["56%", "14%", "14%", "16%"]}
+            filas={descargasFilas.map((x) => [ETIQUETAS_TIPO_DESCARGA[x.tipo] ?? x.tipo, num(x.pdf), num(x.excel), num(x.total)])}
+          />
+        ) : (
+          <Text style={nota}>Sin descargas en este rango.</Text>
+        )}
+      </View>
+
+      {d.topFichas.length > 0 && (
+        <View style={{ marginTop: 12 }} wrap={false}>
+          <Text style={{ fontSize: 10, fontWeight: 700 }}>Fichas más descargadas</Text>
+          <Text style={[nota, { marginBottom: 4 }]}>Solo fichas visibles: las dadas de baja no figuran.</Text>
+          <TablaPDF
+            columnas={["Ficha", "Tipo", "Descargas"]}
+            anchos={["64%", "18%", "18%"]}
+            filas={d.topFichas.slice(0, 15).map((f) => [recortar(f.nombre, 60), f.tipo === "persona" ? "Persona" : "Sociedad", num(f.n)])}
+          />
+        </View>
+      )}
+      <Pie generado={generado} />
+    </Page>
   );
 }

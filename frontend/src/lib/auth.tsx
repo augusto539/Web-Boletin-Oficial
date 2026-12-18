@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { omitirUso } from "./usoApi";
 
 // Base del backend de auth (REST). Mismo host que la API GraphQL, distinto
 // path (/api/auth). credentials: "include" en todos los fetch para que viajen
@@ -72,6 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     cargarSesion();
   }, [cargarSesion]);
+
+  // Lo que busca o descarga un admin (probando el sitio) no entra en el uso anónimo.
+  useEffect(() => {
+    omitirUso(Boolean(usuario?.admin));
+  }, [usuario]);
 
   const login = useCallback(async (mail: string, contrasena: string) => {
     const res = await fetch(`${API}/api/auth/login`, {

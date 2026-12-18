@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FlechaIcon } from "../components/FlechaIcon";
+import { GraficoSerieTemporal } from "../components/GraficoSerieTemporal";
 import { SeccionEvolucion } from "../components/SeccionEvolucion";
+import { SeccionUso } from "../components/SeccionUso";
 import {
   actualizarModoSoloAdmin,
   alternarAdminUsuario,
@@ -21,6 +23,7 @@ import {
   obtenerConfiguracionAdmin,
   obtenerEstadisticasAdmin,
   obtenerGastoAnthropicAdmin,
+  obtenerSerieGastoAdmin,
   obtenerLeadsAdmin,
   obtenerPersonasAdmin,
   obtenerProcesosAdmin,
@@ -32,12 +35,16 @@ import {
   type EstadisticasAdmin,
   type EvolucionAdmin,
   type GastoAnthropic,
+  type GranularidadGasto,
+  type RangoGasto,
+  type SerieGasto,
   type LeadAdmin,
   type PersonaAdmin,
   type ProcesoAdmin,
   type SociedadAdmin,
   type SocioJuridicoGrupo,
   type SolicitudInformeAdmin,
+  type UsoAdmin,
   type UsuarioAdmin,
 } from "../lib/adminApi";
 import { cuit as formatCuit, dato, fecha } from "../lib/format";
@@ -149,6 +156,112 @@ function CategoriaEstadisticas({
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {children}
       </div>
+    </section>
+  );
+}
+
+// Serie temporal del gasto estimado de la API (ver /gasto-anthropic/serie
+// en backend/src/admin.ts): rango y agrupación elegibles.
+const RANGOS_GASTO: { id: RangoGasto; etiqueta: string }[] = [
+  { id: "mes", etiqueta: "Último mes" },
+  { id: "anio", etiqueta: "Último año" },
+  { id: "todo", etiqueta: "Todo" },
+];
+const GRANULARIDADES_GASTO: { id: GranularidadGasto; etiqueta: string }[] = [
+  { id: "dia", etiqueta: "Por día" },
+  { id: "mes", etiqueta: "Por mes" },
+  { id: "anio", etiqueta: "Por año" },
+];
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function etiquetaGasto(periodo: string, g: GranularidadGasto, larga: boolean): string {
+  const [a, m, d] = periodo.split("-");
+  if (g === "anio") return a;
+  if (g === "mes") return larga ? `${MESES_CORTOS[Number(m) - 1]} ${a}` : `${MESES_CORTOS[Number(m) - 1]} ${a.slice(2)}`;
+  return larga ? `${d}/${m}/${a}` : `${d}/${m}`;
+}
+
+function SerieGastoApi() {
+  const [rango, setRango] = useState<RangoGasto>("mes");
+  const [granularidad, setGranularidad] = useState<GranularidadGasto>("dia");
+  const [datos, setDatos] = useState<SerieGasto | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let vigente = true;
+    setCargando(true);
+    setError(false);
+    obtenerSerieGastoAdmin(rango, granularidad)
+      .then((d) => vigente && setDatos(d))
+      .catch(() => vigente && setError(true))
+      .finally(() => vigente && setCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, [rango, granularidad]);
+
+  const puntos = datos?.puntos ?? [];
+  const g = datos?.granularidad ?? granularidad;
+  const total = puntos.reduce((s, p) => s + p.costo, 0);
+  const conGasto = puntos.filter((p) => p.costo > 0).length;
+  const usd2 = (v: number) =>
+    `US$ ${v.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const ajustes = datos?.ajustes ?? [];
+
+  const boton = (activo: boolean) =>
+    `cursor-pointer rounded-full border px-3 py-1 font-bold transition-colors ${
+      activo
+        ? "border-vino bg-vino text-white"
+        : "border-carbon/15 bg-white text-carbon/60 hover:border-vino hover:text-vino"
+    }`;
+
+  return (
+    <section className="-mt-4">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2 text-xs">
+        {RANGOS_GASTO.map((r) => (
+          <button key={r.id} type="button" onClick={() => setRango(r.id)} className={boton(rango === r.id)}>
+            {r.etiqueta}
+          </button>
+        ))}
+        <select
+          value={granularidad}
+          onChange={(e) => setGranularidad(e.target.value as GranularidadGasto)}
+          className="cursor-pointer rounded-full border border-carbon/15 bg-white px-3 py-1 font-bold text-carbon/70"
+          aria-label="Agrupar por"
+        >
+          {GRANULARIDADES_GASTO.map((gr) => (
+            <option key={gr.id} value={gr.id}>
+              {gr.etiqueta}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && (
+        <p className="rounded-2xl bg-white p-4 text-sm text-vino">No se pudo cargar la serie de gasto.</p>
+      )}
+      {datos && (
+        <div className={cargando ? "opacity-60" : ""}>
+          <GraficoSerieTemporal
+            titulo="Gasto estimado de la API"
+            subtitulo={`${usd2(total)} en el período · ${conGasto} de ${puntos.length} ${
+              g === "dia" ? "días" : g === "mes" ? "meses" : "años"
+            } con gasto`}
+            etiquetas={puntos.map((p) => etiquetaGasto(p.periodo, g, false))}
+            etiquetasLargas={puntos.map((p) => etiquetaGasto(p.periodo, g, true))}
+            series={[{ nombre: "Gasto", color: "#691824", valores: puntos.map((p) => p.costo) }]}
+            modo="barras"
+            topeMinimoBarras={0}
+            formatearValor={usd2}
+            pie={
+              ajustes.length > 0 &&
+              `No incluye ${ajustes.length === 1 ? "el ajuste manual" : "los ajustes manuales"} de ${ajustes
+                .map((a) => `${usd2(a.costo)} (${etiquetaGasto(a.fecha, "dia", true)})`)
+                .join(", ")}: gasto previo a que se empezara a registrar por corrida, que sí cuenta en "Gasto total".`
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -394,6 +507,7 @@ function TabEstadisticas() {
   const [gasto, setGasto] = useState<GastoAnthropic | null>(null);
   const [red, setRed] = useState<MetricasRedAdmin | null>(null);
   const [evolucion, setEvolucion] = useState<EvolucionAdmin | null>(null);
+  const [uso, setUso] = useState<UsoAdmin | null>(null);
   const [generandoPdf, setGenerandoPdf] = useState(false);
   const [errorPdf, setErrorPdf] = useState(false);
 
@@ -403,7 +517,7 @@ function TabEstadisticas() {
     setErrorPdf(false);
     try {
       const { exportarEstadisticasAdminPDF } = await import("../lib/exportarAdmin");
-      await exportarEstadisticasAdminPDF({ est, gasto, red, evolucion });
+      await exportarEstadisticasAdminPDF({ est, gasto, red, evolucion, uso });
     } catch {
       setErrorPdf(true);
     } finally {
@@ -502,6 +616,8 @@ function TabEstadisticas() {
         />
       </CategoriaEstadisticas>
 
+      <SerieGastoApi />
+
       <SeccionRed onDatos={setRed} />
 
       <CategoriaEstadisticas titulo="Usuarios">
@@ -525,6 +641,8 @@ function TabEstadisticas() {
       </CategoriaEstadisticas>
 
       <SeccionEvolucion onDatos={setEvolucion} />
+
+      <SeccionUso onDatos={setUso} />
     </div>
   );
 }

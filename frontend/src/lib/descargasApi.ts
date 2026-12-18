@@ -1,3 +1,5 @@
+import { registrarUsoDescarga } from "./usoApi";
+
 // Ver apollo.ts: mismo criterio, usar el host actual en vez de "localhost"
 // fijo para que funcione igual entrando por LAN desde el celu.
 const API = import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:5050`;
@@ -37,6 +39,7 @@ export function registrarDescarga(
   entidadId: string | number | null,
   entidadNombre: string | null,
 ): void {
+  registrarUsoDescarga(tipo, formato, entidadId); // anónimo: sin usuario ni nombre
   fetch(`${API}/api/descargas`, {
     method: "POST",
     credentials: "include",

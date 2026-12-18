@@ -6,7 +6,7 @@ export default function Privacidad() {
     <main className="bg-humo px-6 pt-32 pb-20">
       <div className="mx-auto max-w-3xl rounded-3xl bg-white p-10 md:p-14">
         <h1 className="text-4xl font-bold">Privacidad</h1>
-        <p className="mt-2 text-sm text-carbon/50">Última actualización: julio de 2026.</p>
+        <p className="mt-2 text-sm text-carbon/50">Última actualización: diciembre de 2026.</p>
 
         <div className="mt-10 space-y-8 leading-relaxed text-carbon/80">
           <section>
@@ -25,6 +25,20 @@ export default function Privacidad() {
                 informe trimestral, lo guardamos solo para ese envío.
               </li>
             </ul>
+          </section>
+
+          <section>
+            <h2 className="mb-2 text-xl font-bold text-carbon">Estadísticas de uso anónimas</h2>
+            <p>
+              Para saber qué le sirve a la gente y qué falta en el sitio, anotamos qué se busca y
+              qué se descarga: el texto buscado (por ejemplo, el nombre de una sociedad), cuántos
+              resultados dio, y qué ficha o informe se descargó. <strong>No anotamos quién lo hace</strong>:
+              no guardamos tu usuario, tu dirección IP ni tu navegador, la hora se redondea a la
+              hora en punto y ese registro no se puede vincular con tu cuenta. Si buscás por CUIT
+              solo anotamos si es de una persona o de una empresa, no el número, y descartamos los
+              textos que parecen un DNI o un CUIT. Estos registros los ve únicamente el equipo de
+              INGcome, se usan en forma agregada y se borran a los 12 meses.
+            </p>
           </section>
 
           <section>

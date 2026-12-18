@@ -59,15 +59,13 @@ export function SearchBox({
       });
       if (modo === "nombre") {
         buscarPorNombre({ variables: { termino: limpio } }).then((resultado) => {
-          if (!usuario) return;
           const cantidad = resultado.data?.buscarSociedades.nodes.length ?? 0;
-          registrarBusqueda("sociedad_nombre", limpio, cantidad);
+          registrarBusqueda("sociedad_nombre", limpio, cantidad, Boolean(usuario));
         });
       } else {
         buscarPorCuit({ variables: { termino: limpio } }).then((resultado) => {
-          if (!usuario) return;
           const cantidad = resultado.data?.buscarSociedadesPorCuit.nodes.length ?? 0;
-          registrarBusqueda("sociedad_cuit", limpio, cantidad);
+          registrarBusqueda("sociedad_cuit", limpio, cantidad, Boolean(usuario));
         });
       }
     }, 250);

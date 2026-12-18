@@ -29,6 +29,7 @@ import { notificacionesRouter, procesarNotificaciones } from "./notificaciones.j
 import { cargarProcesos, procesoActivo, procesosRouter } from "./procesos.js";
 import { seoRouter } from "./seo.js";
 import { solicitudesInformeRouter } from "./solicitudesInforme.js";
+import { limpiarUsoAntiguo, usoRouter } from "./uso.js";
 
 config({ path: join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env") });
 
@@ -130,6 +131,7 @@ app.use("/api/leads", leadsRouter);
 app.use("/api/solicitudes-informe", solicitudesInformeRouter);
 app.use("/api/historial", historialRouter);
 app.use("/api/descargas", descargasRouter);
+app.use("/api/uso", usoRouter);
 app.use("/api/informes", informesPublicoRouter);
 app.use("/api/informes/nicho", informesNichoRouter);
 app.use("/api/notificaciones", notificacionesRouter);
@@ -264,6 +266,11 @@ calcularMetricasRedSiFaltan().catch((err) => console.error("[red] error en el c�
 cron.schedule("45 10 * * *", () => {
   if (!procesoActivo("red")) return console.log("[red] recálculo diario pausado desde el panel");
   recalcularMetricasRed().catch((err) => console.error("[red] error en el recálculo diario:", err));
+});
+
+// Uso anónimo (migración 058): se conserva 12 meses.
+cron.schedule("20 4 * * *", () => {
+  limpiarUsoAntiguo().catch((err) => console.error("[uso] error en la limpieza diaria:", err));
 });
 
 const port = Number(process.env.PORT ?? 5000);

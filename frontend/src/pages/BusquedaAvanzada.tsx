@@ -178,9 +178,8 @@ function BusquedaSociedades() {
         onSubmit={(e) => {
           e.preventDefault();
           ejecutarBusqueda(1).then((resultado) => {
-            if (!usuario) return;
             const cantidad = resultado.data?.buscarSociedadesAvanzado.totalCount ?? 0;
-            registrarBusqueda("sociedad_avanzada", termino.trim() || null, cantidad);
+            registrarBusqueda("sociedad_avanzada", termino.trim() || null, cantidad, Boolean(usuario));
           });
           trackEvent("buscar_avanzada", {
             entidad: "sociedades",
@@ -490,9 +489,8 @@ function BusquedaPersonas() {
         onSubmit={(e) => {
           e.preventDefault();
           ejecutarBusqueda(1).then((resultado) => {
-            if (!usuario) return;
             const cantidad = resultado.data?.buscarPersonasAvanzado.totalCount ?? 0;
-            registrarBusqueda("persona_avanzada", termino.trim() || null, cantidad);
+            registrarBusqueda("persona_avanzada", termino.trim() || null, cantidad, Boolean(usuario));
           });
           trackEvent("buscar_avanzada", {
             entidad: "personas",

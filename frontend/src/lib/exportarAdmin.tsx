@@ -1,6 +1,6 @@
 import { pdf } from "@react-pdf/renderer";
 import { EstadisticasAdminPDF } from "../components/pdf/EstadisticasAdminPDF";
-import type { EstadisticasAdmin, EvolucionAdmin, GastoAnthropic, MetricasRedAdmin } from "./adminApi";
+import type { EstadisticasAdmin, EvolucionAdmin, GastoAnthropic, MetricasRedAdmin, UsoAdmin } from "./adminApi";
 
 // Se importa con await import() desde Admin.tsx para dejar @react-pdf/renderer
 // fuera del bundle principal.
@@ -9,6 +9,7 @@ export async function exportarEstadisticasAdminPDF(datos: {
   gasto: GastoAnthropic | null;
   red: MetricasRedAdmin | null;
   evolucion: EvolucionAdmin | null;
+  uso: UsoAdmin | null;
 }) {
   const generado = new Date().toISOString();
   const blob = await pdf(<EstadisticasAdminPDF {...datos} generado={generado} />).toBlob();

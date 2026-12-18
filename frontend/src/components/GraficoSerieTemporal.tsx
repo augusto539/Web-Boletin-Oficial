@@ -60,6 +60,7 @@ export function GraficoSerieTemporal({
   bandas,
   marcas,
   ejeDesdeCero = true,
+  topeMinimoBarras = 4,
 }: {
   titulo: string;
   subtitulo?: string;
@@ -77,6 +78,8 @@ export function GraficoSerieTemporal({
   marcas?: MarcaTemporal[];
   /** Solo líneas: false ajusta el eje a los datos (índices que se mueven lejos del cero). */
   ejeDesdeCero?: boolean;
+  /** Solo barras: piso del eje Y. 4 para conteos; 0 para montos chicos (p. ej. US$ 0,15). */
+  topeMinimoBarras?: number;
 }) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
   // Con marcas hace falta lugar arriba para los números.
@@ -91,7 +94,7 @@ export function GraficoSerieTemporal({
       ? 1
       : modo === "barras"
         ? // Conteos: mínimo 4 para que la grilla (cuartos) caiga en enteros.
-          topeRedondo(Math.max(4, ...totales))
+          topeRedondo(Math.max(topeMinimoBarras, ...totales))
         : topeRedondo(Math.max(0, ...series.flatMap((s) => s.valores.filter((v): v is number => v !== null))));
   // Líneas con valores negativos (p. ej. variaciones %): el eje baja de cero
   // con el mismo paso redondo, y la línea del cero se marca más fuerte.

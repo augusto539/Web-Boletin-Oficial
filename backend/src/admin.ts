@@ -10,6 +10,7 @@ import {
 } from "./redMetricasDb.js";
 import { procesarNotificaciones } from "./notificaciones.js";
 import { esGranularidad, obtenerEvolucion } from "./evolucion.js";
+import { obtenerUsoAdmin } from "./uso.js";
 
 // Todas las rutas de acá abajo ya pasaron por requireAdmin() (ver server.ts),
 // así que req.usuario existe y es admin=true.
@@ -26,6 +27,16 @@ adminRouter.get(
     }
     const leer = (v: unknown) => (typeof v === "string" ? v : undefined);
     return res.json(await obtenerEvolucion(leer(req.query.desde), leer(req.query.hasta), g));
+  }),
+);
+
+// Qué busca y descarga la gente, sin saber quién (ver uso.ts). Sin
+// desde/hasta: los últimos 30 días.
+adminRouter.get(
+  "/uso",
+  asyncHandler(async (req: Request, res: Response) => {
+    const leer = (v: unknown) => (typeof v === "string" ? v : undefined);
+    return res.json(await obtenerUsoAdmin(leer(req.query.desde), leer(req.query.hasta)));
   }),
 );
 
@@ -206,6 +217,73 @@ adminRouter.get(
     ]);
 
     return res.json({ total, ultimos30Dias, hoy });
+  }),
+);
+
+// Serie temporal del gasto estimado (tarjeta "Gasto API" del panel):
+// rango = últimos 30 días, último año o todo; granularidad = día, mes o año.
+// Períodos en hora Mendoza, con los vacíos en 0 (días sin corrida).
+// Las filas de ajuste manual (llamadas = 0 con nota, p. ej. el acumulado
+// previo a la tabla fechado el 01/01/2026) quedan fuera: no son gasto de
+// ese período y aplastarían el gráfico. Se devuelven aparte en `ajustes`.
+const RANGOS_GASTO = { mes: "30 days", anio: "1 year", todo: null } as const;
+const GRANULARIDADES_GASTO = { dia: "day", mes: "month", anio: "year" } as const;
+const ES_AJUSTE = "(llamadas = 0 AND nota IS NOT NULL)";
+
+adminRouter.get(
+  "/gasto-anthropic/serie",
+  asyncHandler(async (req: Request, res: Response) => {
+    const rango = String(req.query.rango ?? "mes");
+    const gran = String(req.query.granularidad ?? "dia");
+    if (!(rango in RANGOS_GASTO) || !(gran in GRANULARIDADES_GASTO)) {
+      return res.status(400).json({ error: "Rango o granularidad inválidos." });
+    }
+    const intervalo = RANGOS_GASTO[rango as keyof typeof RANGOS_GASTO];
+    const unidad = GRANULARIDADES_GASTO[gran as keyof typeof GRANULARIDADES_GASTO];
+    const { rows } = await pool().query<{ periodo: string; costo: string; llamadas: string }>(
+      `WITH g AS (
+         SELECT corrida_en AT TIME ZONE 'America/Argentina/Mendoza' AS local, costo_usd, llamadas
+           FROM gasto_extraccion_ia
+          WHERE NOT ${ES_AJUSTE}
+       ),
+       lim AS (
+         SELECT date_trunc($1, COALESCE(
+                  (now() AT TIME ZONE 'America/Argentina/Mendoza') - $2::interval,
+                  (SELECT min(local) FROM g),
+                  now() AT TIME ZONE 'America/Argentina/Mendoza')) AS desde,
+                date_trunc($1, now() AT TIME ZONE 'America/Argentina/Mendoza') AS hasta,
+                -- Corte exacto del rango: el primer período puede empezar
+                -- antes (p. ej. "último mes" agrupado por año arranca el 1/1),
+                -- pero solo suma lo que cae dentro del rango.
+                COALESCE((now() AT TIME ZONE 'America/Argentina/Mendoza') - $2::interval,
+                         '-infinity'::timestamp) AS corte
+       ),
+       periodos AS (
+         SELECT generate_series(lim.desde, lim.hasta, ('1 ' || $1)::interval) AS p FROM lim
+       )
+       SELECT to_char(periodos.p, 'YYYY-MM-DD') AS periodo,
+              COALESCE(sum(g.costo_usd), 0)::text AS costo,
+              COALESCE(sum(g.llamadas), 0)::text AS llamadas
+         FROM periodos
+         CROSS JOIN lim
+         LEFT JOIN g ON date_trunc($1, g.local) = periodos.p AND g.local >= lim.corte
+        GROUP BY periodos.p
+        ORDER BY periodos.p`,
+      [unidad, intervalo],
+    );
+    const ajustes = await pool().query<{ fecha: string; costo: string; nota: string }>(
+      // Fecha nominal (UTC): el ajuste se cargó como 01/01/2026 00:00 UTC, que
+      // en hora Mendoza todavía es 31/12/2025.
+      `SELECT to_char(corrida_en AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS fecha,
+              costo_usd::text AS costo, nota
+         FROM gasto_extraccion_ia WHERE ${ES_AJUSTE} ORDER BY corrida_en`,
+    );
+    return res.json({
+      rango,
+      granularidad: gran,
+      puntos: rows.map((r) => ({ periodo: r.periodo, costo: Number(r.costo), llamadas: Number(r.llamadas) })),
+      ajustes: ajustes.rows.map((r) => ({ fecha: r.fecha, costo: Number(r.costo), nota: r.nota })),
+    });
   }),
 );
 
